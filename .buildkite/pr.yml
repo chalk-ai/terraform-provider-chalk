@@ -56,10 +56,14 @@ steps:
 
       echo "--- :terraform: Installing Terraform for tests"
       TERRAFORM_VERSION=1.14.7
-      TERRAFORM_DIR=/go-cache/terraform-$${TERRAFORM_VERSION}
+      # Pinned SHA-256 for the Terraform Linux amd64 release archive.
+      TERRAFORM_SHA256=e8bbcefea8015156e04e2a325cde37a0b2fb761728bda548e2fe3b8ad7c18c96
+      # Use a new cache path so previously unverified binaries are not reused.
+      TERRAFORM_DIR=/go-cache/terraform-$${TERRAFORM_VERSION}-$${TERRAFORM_SHA256}
       if [ ! -x "$$TERRAFORM_DIR/terraform" ]; then
         mkdir -p "$$TERRAFORM_DIR"
         curl -fsSL "https://releases.hashicorp.com/terraform/$${TERRAFORM_VERSION}/terraform_$${TERRAFORM_VERSION}_linux_amd64.zip" -o /tmp/terraform.zip
+        echo "$$TERRAFORM_SHA256  /tmp/terraform.zip" | sha256sum --check --strict -
         unzip -o /tmp/terraform.zip -d "$$TERRAFORM_DIR"
         rm /tmp/terraform.zip
       fi
