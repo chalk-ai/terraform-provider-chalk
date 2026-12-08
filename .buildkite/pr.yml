@@ -3,26 +3,11 @@ on:
   push: {}
 
 steps:
-  - label: ":terraform: PR Validation"
+  - label: ":golang: Build and Validation"
     command: |
       set -euo pipefail
 
-      # Configure Go cache on persistent volume
-      export GOMODCACHE=/go-cache/mod
-      export GOCACHE=/go-cache/build
-      sudo mkdir -p "$$GOMODCACHE" "$$GOCACHE"
-      sudo chown -R "$$(id -u):$$(id -g)" /go-cache
-
-      # Install Go 1.26 if needed
-      GO_VERSION=1.26.0
-      GO_INSTALL_DIR=/go-cache/go-$${GO_VERSION}
-      if [ ! -x "$$GO_INSTALL_DIR/bin/go" ]; then
-        echo "--- :golang: Installing Go $${GO_VERSION}"
-        curl -fsSL "https://go.dev/dl/go$${GO_VERSION}.linux-amd64.tar.gz" | tar -C /go-cache -xzf -
-        mv /go-cache/go "$$GO_INSTALL_DIR"
-      fi
-      export PATH="$$GO_INSTALL_DIR/bin:$$PATH"
-      go version
+      source .buildkite/scripts/setup-go.sh
 
       echo "--- :golang: Downloading dependencies"
       go mod download
@@ -54,24 +39,8 @@ steps:
         exit 1
       fi
 
-      echo "--- :terraform: Installing Terraform for tests"
-      TERRAFORM_VERSION=1.14.7
-      # Pinned SHA-256 for the Terraform Linux amd64 release archive.
-      TERRAFORM_SHA256=e8bbcefea8015156e04e2a325cde37a0b2fb761728bda548e2fe3b8ad7c18c96
-      # Use a new cache path so previously unverified binaries are not reused.
-      TERRAFORM_DIR=/go-cache/terraform-$${TERRAFORM_VERSION}-$${TERRAFORM_SHA256}
-      if [ ! -x "$$TERRAFORM_DIR/terraform" ]; then
-        mkdir -p "$$TERRAFORM_DIR"
-        curl -fsSL "https://releases.hashicorp.com/terraform/$${TERRAFORM_VERSION}/terraform_$${TERRAFORM_VERSION}_linux_amd64.zip" -o /tmp/terraform.zip
-        echo "$$TERRAFORM_SHA256  /tmp/terraform.zip" | sha256sum --check --strict -
-        unzip -o /tmp/terraform.zip -d "$$TERRAFORM_DIR"
-        rm /tmp/terraform.zip
-      fi
-      export TF_ACC_TERRAFORM_PATH="$$TERRAFORM_DIR/terraform"
-      export PATH="$$TERRAFORM_DIR:$$PATH"
-
-      echo "--- :golang: Running tests"
-      go run gotest.tools/gotestsum --format testname -- ./internal/provider/... -shuffle=on -count=1 -timeout 5m
+      # tfplugindocs uses Terraform when generating documentation.
+      source .buildkite/scripts/setup-cli.sh terraform
 
       echo "--- :terraform: Checking for docs drift"
       go generate ./tools/...
@@ -83,6 +52,21 @@ steps:
       fi
 
       echo "--- :white_check_mark: All checks passed!"
+    agents:
+      queue: default
+    timeout_in_minutes: 5
+    retry:
+      automatic:
+        - exit_status: -1
+          limit: 2
+        - exit_status: 255
+          limit: 2
+
+  - label: ":test_tube: {{matrix}} provider tests"
+    command: bash .buildkite/scripts/test-provider.sh "{{matrix}}"
+    matrix:
+      - terraform
+      - opentofu
     agents:
       queue: default
     timeout_in_minutes: 5
