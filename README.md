@@ -121,3 +121,7 @@ built from the PR commit.
 
 Pipeline configs live in `.buildkite/`. Changes merged to `main` are automatically
 reconciled by the `sync-buildkite` GitHub Actions workflow — no manual steps required.
+
+## License
+
+The provider source code and documentation are licensed under the [Apache License, Version 2.0](LICENSE).
