@@ -115,9 +115,19 @@ make release BUMP=patch
 
 ## CI
 
-PRs are validated via Buildkite. The pipeline runs tests, linting, and formatting checks,
-then triggers an E2E smoke test against a live Chalk environment using the provider binary
-built from the PR commit.
+PRs and pushes are validated via Buildkite. A shared job builds the provider and checks
+linting, formatting, and generated docs. The provider lifecycle suite runs in parallel
+against pinned Terraform and OpenTofu versions, using mock Chalk APIs. All jobs must pass
+before the pipeline triggers the existing Terraform E2E smoke test against a live Chalk
+environment using the provider binary built from that commit.
+
+The CLI versions and download checksums are pinned in `.buildkite/scripts/setup-cli.sh`;
+both test jobs use `.buildkite/scripts/test-provider.sh`.
+When updating OpenTofu, review its [security advisories](https://github.com/opentofu/opentofu/security/advisories)
+and release notes, verify the release's signed checksum manifest using the
+[official verification instructions](https://opentofu.org/docs/intro/install/standalone/),
+then update the pinned version and checksum together. CI checks that pinned checksum
+before extracting a newly downloaded CLI; it does not resolve the latest version.
 
 Pipeline configs live in `.buildkite/`. Changes merged to `main` are automatically
 reconciled by the `sync-buildkite` GitHub Actions workflow — no manual steps required.
