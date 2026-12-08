@@ -9,9 +9,6 @@ case "${1:-}" in
     ;;
   opentofu)
     cli_binary=tofu
-    # Reviewed 2026-12-07: includes the GHSA-fcgm-g35j-h6rw fix.
-    # SHA256SUMS signature verified with OpenTofu's official signing key:
-    # E3E6E43D84CB852EADB0051D0C0AF313E5FD9F80 (get.opentofu.org/opentofu.asc).
     cli_version=1.13.11
     cli_sha256=3bbd03884e96daa05e11c94ae3d785ba4506d945993c636868eb9b847e3298ba
     cli_url="https://github.com/opentofu/opentofu/releases/download/v${cli_version}/tofu_${cli_version}_linux_amd64.zip"
@@ -22,7 +19,6 @@ case "${1:-}" in
     ;;
 esac
 
-# Isolate from older pipelines that populate /go-cache directly without locks.
 mkdir -p /go-cache/provider-ci
 cli_install_dir=/go-cache/provider-ci/${1}-${cli_version}-${cli_sha256}
 (
