@@ -403,7 +403,8 @@ resource "chalk_telemetry" "test" {
 	})
 }
 
-// TestTelemetryResourceUpdateOtelFieldMask verifies that only "otel" is in the mask when otel changes.
+// TestTelemetryResourceUpdateOtelFieldMask verifies that only the modelled otel leaves are masked when otel changes,
+// so unmodelled server-side settings such as toleration_mode survive.
 func TestTelemetryResourceUpdateOtelFieldMask(t *testing.T) {
 	t.Parallel()
 	server := setupMockBuilderServerTelemetry(t)
@@ -443,8 +444,8 @@ resource "chalk_telemetry" "test" {
 
 						req := captured[len(captured)-1].(*serverv1.UpdateTelemetryDeploymentRequest)
 						assert.NotNil(t, req.UpdateMask, "Expected UpdateMask to be set")
-						assert.Equal(t, []string{"otel"}, req.UpdateMask.Paths,
-							"Expected only 'otel' in field mask")
+						assert.Equal(t, []string{"otel.otel_collector_version", "otel.request", "otel.limit"}, req.UpdateMask.Paths,
+							"Expected only the modelled otel leaves in field mask")
 						require.NotNil(t, req.Spec.Otel)
 						assert.Equal(t, "0.89.0", req.Spec.Otel.OtelCollectorVersion)
 
@@ -456,7 +457,8 @@ resource "chalk_telemetry" "test" {
 	})
 }
 
-// TestTelemetryResourceUpdateAggregatorFieldMask verifies that only "aggregator" is in the mask when aggregator changes.
+// TestTelemetryResourceUpdateAggregatorFieldMask verifies that only the modelled aggregator leaves are masked when
+// aggregator changes, so replicas, max_replicas and sink settings survive.
 func TestTelemetryResourceUpdateAggregatorFieldMask(t *testing.T) {
 	t.Parallel()
 	server := setupMockBuilderServerTelemetry(t)
@@ -496,8 +498,8 @@ resource "chalk_telemetry" "test" {
 
 						req := captured[len(captured)-1].(*serverv1.UpdateTelemetryDeploymentRequest)
 						assert.NotNil(t, req.UpdateMask, "Expected UpdateMask to be set")
-						assert.Equal(t, []string{"aggregator"}, req.UpdateMask.Paths,
-							"Expected only 'aggregator' in field mask")
+						assert.Equal(t, []string{"aggregator.image_version", "aggregator.request"}, req.UpdateMask.Paths,
+							"Expected only the modelled aggregator leaves in field mask")
 						require.NotNil(t, req.Spec.Aggregator)
 						assert.Equal(t, "1.1.0", req.Spec.Aggregator.ImageVersion)
 

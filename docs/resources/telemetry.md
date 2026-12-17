@@ -24,14 +24,26 @@ Chalk telemetry resource
 
 ### Optional
 
+- `aggregator_scaling` (Attributes) Telemetry aggregator replica count and CPU-based autoscaling (Vector runtime). Only explicitly configured fields are managed. Omitting a field or removing this object leaves the server's existing settings unchanged. (see [below for nested schema](#nestedatt--aggregator_scaling))
 - `aggregator_spec` (Attributes) Aggregator specification (see [below for nested schema](#nestedatt--aggregator_spec))
 - `clickhouse_deployment_spec` (Attributes) Clickhouse deployment specification (see [below for nested schema](#nestedatt--clickhouse_deployment_spec))
+- `customer_aggregator` (Attributes) Sizing and autoscaling for the customer Vector aggregator, which runs the destinations in `exporters`. Only explicitly configured fields are managed. Omitting a field or removing this object leaves the server's existing settings unchanged. (see [below for nested schema](#nestedatt--customer_aggregator))
 - `exporters` (Attributes) Forwards this deployment's telemetry to systems you own. Each destination is configured only when its block is present. Exporters configured outside Terraform are ignored until declared here. Requires the Vector telemetry runtime; deployments on the OTel runtime store this configuration without deploying an exporter. (see [below for nested schema](#nestedatt--exporters))
 - `id` (String) Telemetry deployment identifier
 - `namespace` (String) Kubernetes namespace for the telemetry deployment
 - `otel_collector_spec` (Attributes) Otel collector specification (see [below for nested schema](#nestedatt--otel_collector_spec))
 - `runtime` (String) Telemetry runtime. One of `vector` or `otel`. This generally should not be set unless Chalk requests it. If setting, use `vector`; `otel` is deprecated.
+- `vector_statsd` (Attributes) Vector StatsD collection settings. Only explicitly configured fields are managed. Omitting a field or removing this object leaves the server's existing settings unchanged. (see [below for nested schema](#nestedatt--vector_statsd))
 - `victoria_metrics` (Attributes) VictoriaMetrics sizing. Only explicitly configured fields are managed. Omitting a field or removing this object leaves the server's existing settings unchanged. At least one field must be set. (see [below for nested schema](#nestedatt--victoria_metrics))
+
+<a id="nestedatt--aggregator_scaling"></a>
+### Nested Schema for `aggregator_scaling`
+
+Optional:
+
+- `max_replicas` (Number) Upper bound for CPU-based horizontal autoscaling. When unset on the server, `replicas` is a fixed count and no autoscaler is deployed.
+- `replicas` (Number) Desired aggregator replicas. When `max_replicas` is set, this is the autoscaling lower bound. The server defaults to 1.
+
 
 <a id="nestedatt--aggregator_spec"></a>
 ### Nested Schema for `aggregator_spec`
@@ -99,6 +111,26 @@ Optional:
 
 - `storage` (String) Storage resource specification
 - `storage_class_name` (String) Storage class name
+
+
+
+<a id="nestedatt--customer_aggregator"></a>
+### Nested Schema for `customer_aggregator`
+
+Optional:
+
+- `max_replicas` (Number) Upper bound for CPU-based horizontal autoscaling. When unset on the server, `replicas` is a fixed count and no autoscaler is deployed.
+- `replicas` (Number) Desired customer aggregator replicas. When `max_replicas` is set, this is the autoscaling lower bound. The server defaults to 1.
+- `request` (Attributes) Resource requests for the customer aggregator. The server defaults to 4 CPU and 8Gi memory. (see [below for nested schema](#nestedatt--customer_aggregator--request))
+
+<a id="nestedatt--customer_aggregator--request"></a>
+### Nested Schema for `customer_aggregator.request`
+
+Optional:
+
+- `cpu` (String) CPU request, for example `4`.
+- `ephemeral_storage` (String) Ephemeral storage request, for example `8Gi`.
+- `memory` (String) Memory request, for example `8Gi`.
 
 
 
@@ -196,6 +228,14 @@ Optional:
 - `memory` (String) Memory resource specification
 - `storage` (String) Storage resource specification
 
+
+
+<a id="nestedatt--vector_statsd"></a>
+### Nested Schema for `vector_statsd`
+
+Optional:
+
+- `listen_on_standard_udp_port` (Boolean) Also listen for StatsD UDP packets on the standard port 8125, in addition to the primary listener (port 8127 by default). Set to `false` when another agent on the node, such as the Datadog agent, already binds 8125.
 
 
 <a id="nestedatt--victoria_metrics"></a>
