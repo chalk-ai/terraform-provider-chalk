@@ -49,6 +49,7 @@ var resourcePermissionsMarkdown = map[string]string{
 	"chalk_unmanaged_cluster_background_persistence":              "**Required permissions:** `team.admin`, `deploy.read`",
 	"chalk_unmanaged_container_registry":                          "**Required permissions:** `project.create` *(team-scoped)*",
 	"chalk_unmanaged_environment":                                 "**Required permissions:** `environment.create` *(team-scoped)*",
+	"chalk_unmanaged_environment_urls":                            "**Required permissions:** `deploy.read`, `deploy.create`",
 }
 
 // datasourcePermissionsMarkdown maps Terraform data-source type names to their
