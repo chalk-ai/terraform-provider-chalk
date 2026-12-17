@@ -228,6 +228,7 @@ var allResourceCtors = []func() resource.Resource{
 	NewDatasourceKinesisResource,
 	NewDatasourceKafkaResource,
 	NewUnmanagedEnvironmentResource,
+	NewUnmanagedEnvironmentURLsResource,
 	NewManagedEnvironmentResource,
 	NewOfflineStoreConnectionResource,
 	NewEnvironmentOfflineStoreConnectionBindingResource,

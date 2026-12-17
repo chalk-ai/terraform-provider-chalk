@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Add `chalk_unmanaged_environment_urls`, which sets `service_url` and `branch_url` on an unmanaged environment. The URLs can use the environment ID in the same apply that creates the environment.
+
 ## 1.5.0
 
 * Add opt-in `prune_snapshots_on_suspend` to `chalk_sandbox`, which deletes older completed snapshots after an in-place suspend, including completed manual snapshots. This is a stopgap until the Chalk server prunes old suspension snapshots itself, after which it will be deprecated.
