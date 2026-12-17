@@ -100,6 +100,9 @@ type TelemetryResourceModel struct {
 	AggregatorSpec           types.Object                   `tfsdk:"aggregator_spec"`
 	Exporters                *customerVectorAggregatorModel `tfsdk:"exporters"`
 	VictoriaMetrics          types.Object                   `tfsdk:"victoria_metrics"`
+	AggregatorScaling        types.Object                   `tfsdk:"aggregator_scaling"`
+	CustomerAggregator       types.Object                   `tfsdk:"customer_aggregator"`
+	VectorStatsd             types.Object                   `tfsdk:"vector_statsd"`
 }
 
 func (r *TelemetryResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -262,8 +265,11 @@ func (r *TelemetryResource) Schema(ctx context.Context, req resource.SchemaReque
 					objectplanmodifier.UseStateForUnknown(),
 				},
 			},
-			"exporters":        customerVectorAggregatorSchema(),
-			"victoria_metrics": victoriaMetricsSchema(),
+			"exporters":           customerVectorAggregatorSchema(),
+			"victoria_metrics":    victoriaMetricsSchema(),
+			"aggregator_scaling":  aggregatorScalingSchema(),
+			"customer_aggregator": customerAggregatorSchema(),
+			"vector_statsd":       vectorStatsdSchema(),
 		},
 	}
 }
@@ -396,6 +402,11 @@ func buildTelemetryDeploymentSpec(ctx context.Context, data *TelemetryResourceMo
 		spec.Aggregator = agg
 	}
 
+	applyTelemetryScalingToSpec(ctx, data, spec, diags)
+	if diags.HasError() {
+		return nil
+	}
+
 	return spec
 }
 
@@ -408,6 +419,9 @@ func updateStateFromTelemetrySpec(data *TelemetryResourceModel, spec *serverv1.T
 	data.Namespace = types.StringPointerValue(spec.Namespace)
 	data.VictoriaMetrics = victoriaMetricsFromProto(spec.VictoriaMetrics, data.VictoriaMetrics)
 	data.Exporters = customerVectorAggregatorFromProto(spec.CustomerVectorAggregator, data.Exporters)
+	data.AggregatorScaling = aggregatorScalingFromProto(spec.Aggregator, data.AggregatorScaling)
+	data.CustomerAggregator = customerAggregatorFromProto(spec.CustomerVectorAggregator, data.CustomerAggregator)
+	data.VectorStatsd = vectorStatsdFromProto(spec.VectorStatsd, data.VectorStatsd)
 	// runtime is configuration-owned. The server hydrates an omitted runtime
 	// to its effective default on reads, so keep null state null to avoid claiming that
 	// default and causing a perpetual plan. Explicitly configured values still round-trip
@@ -497,14 +511,18 @@ func buildTelemetryUpdateMask(data, state *TelemetryResourceModel) []string {
 	if !data.ClickhouseDeploymentSpec.IsUnknown() && !data.ClickhouseDeploymentSpec.Equal(state.ClickhouseDeploymentSpec) {
 		paths = append(paths, "click_house")
 	}
+	// otel and aggregator carry server-side settings this resource does not model
+	// (toleration mode, Vector tuning, replicas, sink settings). Mask only the
+	// modelled leaves so an update here never resets them.
 	if !data.OtelCollectorSpec.IsUnknown() && !data.OtelCollectorSpec.Equal(state.OtelCollectorSpec) {
-		paths = append(paths, "otel")
+		paths = append(paths, "otel.otel_collector_version", "otel.request", "otel.limit")
 	}
 	if !data.AggregatorSpec.IsUnknown() && !data.AggregatorSpec.Equal(state.AggregatorSpec) {
-		paths = append(paths, "aggregator")
+		paths = append(paths, "aggregator.image_version", "aggregator.request")
 	}
 	paths = append(paths, customerVectorAggregatorMaskPaths(data.Exporters, state.Exporters)...)
 	paths = append(paths, victoriaMetricsMaskPaths(data.VictoriaMetrics, state.VictoriaMetrics)...)
+	paths = append(paths, telemetryScalingMaskPaths(data, state)...)
 	return paths
 }
 

@@ -9,6 +9,23 @@ description: |-
 
 For migration guidance and non-schema changes, see the [project changelog](https://github.com/chalk-ai/terraform-provider-chalk/blob/main/CHANGELOG.md).
 
+## Unreleased
+
+### Resources
+
+- Added attribute `chalk_telemetry.aggregator_scaling` (`object`).
+- Added attribute `chalk_telemetry.aggregator_scaling.max_replicas` (`number`).
+- Added attribute `chalk_telemetry.aggregator_scaling.replicas` (`number`).
+- Added attribute `chalk_telemetry.customer_aggregator` (`object`).
+- Added attribute `chalk_telemetry.customer_aggregator.max_replicas` (`number`).
+- Added attribute `chalk_telemetry.customer_aggregator.replicas` (`number`).
+- Added attribute `chalk_telemetry.customer_aggregator.request` (`object`).
+- Added attribute `chalk_telemetry.customer_aggregator.request.cpu` (`string`).
+- Added attribute `chalk_telemetry.customer_aggregator.request.ephemeral_storage` (`string`).
+- Added attribute `chalk_telemetry.customer_aggregator.request.memory` (`string`).
+- Added attribute `chalk_telemetry.vector_statsd` (`object`).
+- Added attribute `chalk_telemetry.vector_statsd.listen_on_standard_udp_port` (`bool`).
+
 ## v1.5.0
 
 ### Resources
