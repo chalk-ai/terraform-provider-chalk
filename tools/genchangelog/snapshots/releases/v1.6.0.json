@@ -1,0 +1,89 @@
+{
+  "version": "v1.6.0",
+  "changes": [
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "aggregator_scaling",
+      "kind": "attribute_added",
+      "after": "object"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "aggregator_scaling.max_replicas",
+      "kind": "attribute_added",
+      "after": "number"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "aggregator_scaling.replicas",
+      "kind": "attribute_added",
+      "after": "number"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "customer_aggregator",
+      "kind": "attribute_added",
+      "after": "object"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "customer_aggregator.max_replicas",
+      "kind": "attribute_added",
+      "after": "number"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "customer_aggregator.replicas",
+      "kind": "attribute_added",
+      "after": "number"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "customer_aggregator.request",
+      "kind": "attribute_added",
+      "after": "object"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "customer_aggregator.request.cpu",
+      "kind": "attribute_added",
+      "after": "string"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "customer_aggregator.request.ephemeral_storage",
+      "kind": "attribute_added",
+      "after": "string"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "customer_aggregator.request.memory",
+      "kind": "attribute_added",
+      "after": "string"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "vector_statsd",
+      "kind": "attribute_added",
+      "after": "object"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "vector_statsd.listen_on_standard_udp_port",
+      "kind": "attribute_added",
+      "after": "bool"
+    }
+  ]
+}

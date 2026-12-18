@@ -1,5 +1,5 @@
 {
-  "version": "v1.5.0",
+  "version": "v1.6.0",
   "resources": {
     "chalk_aws_cloud_credentials": {
       "attributes": {
@@ -1905,6 +1905,15 @@
     },
     "chalk_telemetry": {
       "attributes": {
+        "aggregator_scaling": {
+          "type": "object"
+        },
+        "aggregator_scaling.max_replicas": {
+          "type": "number"
+        },
+        "aggregator_scaling.replicas": {
+          "type": "number"
+        },
         "aggregator_spec": {
           "type": "object"
         },
@@ -1975,6 +1984,27 @@
         "clickhouse_deployment_spec.version": {
           "type": "string",
           "required": true
+        },
+        "customer_aggregator": {
+          "type": "object"
+        },
+        "customer_aggregator.max_replicas": {
+          "type": "number"
+        },
+        "customer_aggregator.replicas": {
+          "type": "number"
+        },
+        "customer_aggregator.request": {
+          "type": "object"
+        },
+        "customer_aggregator.request.cpu": {
+          "type": "string"
+        },
+        "customer_aggregator.request.ephemeral_storage": {
+          "type": "string"
+        },
+        "customer_aggregator.request.memory": {
+          "type": "string"
         },
         "exporters": {
           "type": "object"
@@ -2069,6 +2099,12 @@
         },
         "runtime": {
           "type": "string"
+        },
+        "vector_statsd": {
+          "type": "object"
+        },
+        "vector_statsd.listen_on_standard_udp_port": {
+          "type": "bool"
         },
         "victoria_metrics": {
           "type": "object"
