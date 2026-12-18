@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.6.0
+
 * Add optional `aggregator_scaling` (`replicas`, `max_replicas`), `customer_aggregator` (`request`, `replicas`, `max_replicas`) and `vector_statsd` (`listen_on_standard_udp_port`) to `chalk_telemetry`, so aggregator autoscaling, customer aggregator sizing and the StatsD standard-port listener can be managed in Terraform instead of the Chalk UI. Like `victoria_metrics`, only explicitly configured fields are managed: omitting a field leaves the live value unchanged, and removing a block relinquishes ownership without clearing it.
 * `chalk_telemetry` updates to `otel_collector_spec` and `aggregator_spec` now mask only the fields those blocks model (`otel.otel_collector_version`, `otel.request`, `otel.limit`, `aggregator.image_version`, `aggregator.request`) instead of replacing the whole message. Previously, changing either block reset server-side settings it does not model, such as aggregator `replicas`/`max_replicas`, collector `toleration_mode`, and Vector sink tuning.
 
