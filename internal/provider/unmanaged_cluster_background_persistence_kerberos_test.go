@@ -3,6 +3,7 @@ package provider
 import (
 	"fmt"
 	"regexp"
+	"strings"
 	"testing"
 
 	serverv1 "github.com/chalk-ai/chalk-go/gen/chalk/server/v1"
@@ -215,4 +216,27 @@ func TestUnmanagedClusterBGPKerberosValidation(t *testing.T) {
 			})
 		})
 	}
+}
+
+// TestUnmanagedClusterBGPKerberosWithoutBootstrapServers verifies that Kerberos Kafka is not read back
+// as Google Pub/Sub when the server has neither bootstrap servers nor a SASL secret.
+func TestUnmanagedClusterBGPKerberosWithoutBootstrapServers(t *testing.T) {
+	t.Parallel()
+	server := setupMockBuilderServerBGP(t)
+	config := bgpKerberosConfig(server.URL, testBGPKafkaKerberosHCL, `
+  kerberos = {
+    keytab_secret_name = "keytab-secret"
+    realm              = "EXAMPLE.COM"
+  }`)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{{
+			Config: strings.Replace(config, `bootstrap_servers    = "kafka:9093"`, "", 1),
+			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckNoResourceAttr(testBGPResource, "kafka.bootstrap_servers"),
+				resource.TestCheckNoResourceAttr(testBGPResource, "google_pubsub.metrics_bus.topic_id"),
+			),
+		}},
+	})
 }

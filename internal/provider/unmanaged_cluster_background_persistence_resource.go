@@ -798,7 +798,9 @@ func (r *UnmanagedClusterBackgroundPersistenceResource) Read(ctx context.Context
 
 		// Reconstruct google_pubsub or kafka block based on which bus type is configured.
 		// Kafka is identified by the presence of kafka-specific deployment fields.
-		if bg.Specs.KafkaSaslSecret != "" || bg.Specs.KafkaBootstrapServers != "" {
+		usesKafka := bg.Specs.KafkaSaslSecret != "" || bg.Specs.KafkaBootstrapServers != "" ||
+			bg.Specs.KafkaSaslMechanism == kafkaSASLMechanismGSSAPI
+		if usesKafka {
 			data.GooglePubSub = nil
 		} else {
 			// PubSub mode: all four sub-blocks are Required in the schema, so always populate them.
@@ -824,7 +826,7 @@ func (r *UnmanagedClusterBackgroundPersistenceResource) Read(ctx context.Context
 		}
 
 		// Reconstruct kafka block if kafka fields are set
-		if bg.Specs.KafkaSaslSecret != "" || bg.Specs.KafkaBootstrapServers != "" {
+		if usesKafka {
 			var priorUploadTopic, priorStreamingWriteTopic types.String
 			if data.Kafka != nil {
 				priorUploadTopic = data.Kafka.OfflineStoreBusUploadTopicId
