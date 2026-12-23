@@ -26,7 +26,7 @@ Manages a Chalk offline store connection (Snowflake, BigQuery, or Iceberg).
 ### Optional
 
 - `bigquery` (Attributes) BigQuery offline store connection configuration. (see [below for nested schema](#nestedatt--bigquery))
-- `iceberg` (Attributes) Iceberg offline store connection configuration using AWS Glue catalog and S3 storage. (see [below for nested schema](#nestedatt--iceberg))
+- `iceberg` (Attributes) Iceberg offline store connection configuration. Exactly one of `glue_s3` or `hms_hdfs` must be provided. Switching between them updates the connection in place: if it is the environment's active offline store, engines use the new location, and existing data is not moved. (see [below for nested schema](#nestedatt--iceberg))
 - `snowflake` (Attributes) Snowflake offline store connection configuration. (see [below for nested schema](#nestedatt--snowflake))
 
 ### Read-Only
@@ -45,9 +45,10 @@ Required:
 <a id="nestedatt--iceberg"></a>
 ### Nested Schema for `iceberg`
 
-Required:
+Optional:
 
 - `glue_s3` (Attributes) Iceberg configuration with AWS Glue catalog and S3 storage. (see [below for nested schema](#nestedatt--iceberg--glue_s3))
+- `hms_hdfs` (Attributes) Iceberg configuration with a Hive Metastore catalog and HDFS storage. The Kerberos keytab and HDFS client configuration come from the environment, not from this connection. (see [below for nested schema](#nestedatt--iceberg--hms_hdfs))
 
 <a id="nestedatt--iceberg--glue_s3"></a>
 ### Nested Schema for `iceberg.glue_s3`
@@ -56,6 +57,20 @@ Required:
 
 - `glue_database_name` (String) Name of the AWS Glue database to use as the Iceberg catalog.
 - `s3_bucket` (String) Name of the S3 bucket where Iceberg data files will be stored.
+
+
+<a id="nestedatt--iceberg--hms_hdfs"></a>
+### Nested Schema for `iceberg.hms_hdfs`
+
+Required:
+
+- `hms_uri` (String) Hive Metastore endpoint as `host:port`, without `thrift://`.
+- `namespace` (String) Hive Metastore namespace (database) that holds the offline store tables.
+- `warehouse_uri` (String) Absolute `hdfs://` URI of the warehouse directory.
+
+Optional:
+
+- `kerberos_service_principal` (String) Kerberos principal of the Hive Metastore, as `service/hostname@REALM`. `_HOST` stands for the host in `hms_uri`. If not set, Chalk connects without Kerberos.
 
 
 
