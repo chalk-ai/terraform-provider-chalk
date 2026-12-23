@@ -13,6 +13,12 @@ For migration guidance and non-schema changes, see the [project changelog](https
 
 ### Resources
 
+- Changed attribute `chalk_offline_store_connection.iceberg.glue_s3` from required to not required.
+- Added attribute `chalk_offline_store_connection.iceberg.hms_hdfs` (`object`).
+- Added attribute `chalk_offline_store_connection.iceberg.hms_hdfs.hms_uri` (`string`).
+- Added attribute `chalk_offline_store_connection.iceberg.hms_hdfs.kerberos_service_principal` (`string`).
+- Added attribute `chalk_offline_store_connection.iceberg.hms_hdfs.namespace` (`string`).
+- Added attribute `chalk_offline_store_connection.iceberg.hms_hdfs.warehouse_uri` (`string`).
 - Added attribute `chalk_service_token.environment_id` (`string`).
 
 ## v1.6.0

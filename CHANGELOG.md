@@ -4,6 +4,8 @@
 
 * Add optional `environment_id` to `chalk_service_token`, so team-scoped provider credentials can create a token for a specific environment. Existing tokens are unaffected: the environment is read from the server on the next refresh, and setting `environment_id` to that value plans no change. Setting a different value creates a new token.
 * `chalk_service_token` can be imported with `<environment_id>/<client_id>`, as well as `<client_id>`.
+* Add `iceberg.hms_hdfs` to `chalk_offline_store_connection` for Iceberg offline stores with a Hive Metastore catalog and HDFS storage, with optional Kerberos. Exactly one of `glue_s3` or `hms_hdfs` must be set. Requires a Chalk API server that supports Hive Metastore offline stores.
+* Update `chalk-go` and its generated protobuf module to `v1.3.40`.
 
 ## 1.6.0
 
