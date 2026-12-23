@@ -60,7 +60,7 @@ func (r *ServiceTokenResource) Schema(ctx context.Context, req resource.SchemaRe
 			},
 			"environment_id": schema.StringAttribute{
 				MarkdownDescription: "ID of the environment the token belongs to. If not set, the token is created in the environment " +
-					"of the provider's own credentials. Set this when those credentials are team-scoped. Changing it creates a new token.",
+					"of the provider's own credentials. Set this when those credentials are team-scoped; a token that belongs to one environment can't manage tokens in another. Changing it creates a new token.",
 				Optional: true,
 				Computed: true,
 				PlanModifiers: []planmodifier.String{
@@ -90,7 +90,7 @@ func (r *ServiceTokenResource) Schema(ctx context.Context, req resource.SchemaRe
 				},
 			},
 			"permissions": schema.ListAttribute{
-				MarkdownDescription: "List of permissions for the service token. The provider's own credentials must hold every permission listed here.",
+				MarkdownDescription: "List of permissions for the service token. The provider's own credentials must hold every permission listed here, plus `PERMISSION_TOKENS_WRITE` and `PERMISSION_TOKENS_LIST` to manage tokens.",
 				Optional:            true,
 				ElementType:         types.StringType,
 			},

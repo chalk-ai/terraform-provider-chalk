@@ -37,9 +37,9 @@ resource "chalk_service_token" "deploy" {
 
 - `custom_claims` (Map of String) Custom claims for the service token (key-value pairs where values are comma-separated lists)
 - `default_permission` (String) Default permission for features
-- `environment_id` (String) ID of the environment the token belongs to. If not set, the token is created in the environment of the provider's own credentials. Set this when those credentials are team-scoped. Changing it creates a new token.
+- `environment_id` (String) ID of the environment the token belongs to. If not set, the token is created in the environment of the provider's own credentials. Set this when those credentials are team-scoped; a token that belongs to one environment can't manage tokens in another. Changing it creates a new token.
 - `feature_tag_to_permission` (Map of String) Map of feature tags to permissions
-- `permissions` (List of String) List of permissions for the service token. The provider's own credentials must hold every permission listed here.
+- `permissions` (List of String) List of permissions for the service token. The provider's own credentials must hold every permission listed here, plus `PERMISSION_TOKENS_WRITE` and `PERMISSION_TOKENS_LIST` to manage tokens.
 
 ### Read-Only
 
