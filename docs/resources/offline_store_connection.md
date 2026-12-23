@@ -26,7 +26,7 @@ Manages a Chalk offline store connection (Snowflake, BigQuery, or Iceberg).
 ### Optional
 
 - `bigquery` (Attributes) BigQuery offline store connection configuration. (see [below for nested schema](#nestedatt--bigquery))
-- `iceberg` (Attributes) Iceberg offline store connection configuration. Exactly one of `glue_s3` or `hms_hdfs` must be provided. (see [below for nested schema](#nestedatt--iceberg))
+- `iceberg` (Attributes) Iceberg offline store connection configuration. Exactly one of `glue_s3` or `hms_hdfs` must be provided. Switching between them updates the connection in place: if it is the environment's active offline store, engines use the new location, and existing data is not moved. (see [below for nested schema](#nestedatt--iceberg))
 - `snowflake` (Attributes) Snowflake offline store connection configuration. (see [below for nested schema](#nestedatt--snowflake))
 
 ### Read-Only

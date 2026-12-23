@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/chalk-ai/terraform-provider-chalk/client"
@@ -27,6 +28,14 @@ var _ resource.Resource = &OfflineStoreConnectionResource{}
 var _ resource.ResourceWithImportState = &OfflineStoreConnectionResource{}
 var _ resource.ResourceWithConfigValidators = &OfflineStoreConnectionResource{}
 var _ resource.ResourceWithModifyPlan = &OfflineStoreConnectionResource{}
+
+// These catch common format mistakes at plan time. The server does the full validation.
+var (
+	hmsURIPattern       = regexp.MustCompile(`^[^/@\s]+:[0-9]{1,5}$`)
+	hdfsURIPattern      = regexp.MustCompile(`^hdfs://[^/@?#\s]+/[^?#\s]*$`)
+	hmsNamespacePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+	hmsPrincipalPattern = regexp.MustCompile(`^[^/@\s]+/[^/@\s]+@[^/@\s]+$`)
+)
 
 func NewOfflineStoreConnectionResource() resource.Resource {
 	return &OfflineStoreConnectionResource{}
@@ -196,8 +205,9 @@ func (r *OfflineStoreConnectionResource) Schema(ctx context.Context, req resourc
 				},
 			},
 			"iceberg": schema.SingleNestedAttribute{
-				MarkdownDescription: "Iceberg offline store connection configuration. Exactly one of `glue_s3` or `hms_hdfs` must be provided.",
-				Optional:            true,
+				MarkdownDescription: "Iceberg offline store connection configuration. Exactly one of `glue_s3` or `hms_hdfs` must be provided. " +
+					"Switching between them updates the connection in place: if it is the environment's active offline store, engines use the new location, and existing data is not moved.",
+				Optional: true,
 				Attributes: map[string]schema.Attribute{
 					"glue_s3": schema.SingleNestedAttribute{
 						MarkdownDescription: "Iceberg configuration with AWS Glue catalog and S3 storage.",
@@ -224,19 +234,31 @@ func (r *OfflineStoreConnectionResource) Schema(ctx context.Context, req resourc
 							"hms_uri": schema.StringAttribute{
 								MarkdownDescription: "Hive Metastore endpoint as `host:port`, without `thrift://`.",
 								Required:            true,
+								Validators: []validator.String{
+									stringvalidator.RegexMatches(hmsURIPattern, "must be host:port, without thrift://"),
+								},
 							},
 							"warehouse_uri": schema.StringAttribute{
 								MarkdownDescription: "Absolute `hdfs://` URI of the warehouse directory.",
 								Required:            true,
+								Validators: []validator.String{
+									stringvalidator.RegexMatches(hdfsURIPattern, "must be an absolute URI such as hdfs://nameservice1/warehouse"),
+								},
 							},
 							"namespace": schema.StringAttribute{
 								MarkdownDescription: "Hive Metastore namespace (database) that holds the offline store tables.",
 								Required:            true,
+								Validators: []validator.String{
+									stringvalidator.RegexMatches(hmsNamespacePattern, "must contain only letters, digits and underscores, and not start with a digit"),
+								},
 							},
 							"kerberos_service_principal": schema.StringAttribute{
 								MarkdownDescription: "Kerberos principal of the Hive Metastore, as `service/hostname@REALM`. " +
 									"`_HOST` stands for the host in `hms_uri`. If not set, Chalk connects without Kerberos.",
 								Optional: true,
+								Validators: []validator.String{
+									stringvalidator.RegexMatches(hmsPrincipalPattern, "must look like service/hostname@REALM"),
+								},
 							},
 						},
 					},

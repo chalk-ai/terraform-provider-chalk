@@ -1,7 +1,9 @@
 package provider
 
 import (
+	"fmt"
 	"regexp"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -149,6 +151,48 @@ func TestOfflineStoreConnectionIcebergRequiresOneCatalog(t *testing.T) {
 					Config:      hmsHdfsConfig(server.URL, iceberg),
 					PlanOnly:    true,
 					ExpectError: regexp.MustCompile("Invalid Attribute Combination"),
+				}},
+			})
+		})
+	}
+}
+
+func TestOfflineStoreConnectionHmsHdfsFormats(t *testing.T) {
+	t.Parallel()
+	server := testserver.NewMockBuilderServer(t)
+	t.Cleanup(func() { server.Close() })
+
+	valid := map[string]string{
+		"hms_uri":                    "metastore.example.com:9083",
+		"warehouse_uri":              "hdfs://nameservice1/warehouse/chalk",
+		"namespace":                  "chalk_dev",
+		"kerberos_service_principal": "hive/_HOST@EXAMPLE.COM",
+	}
+	for _, tc := range []struct{ name, attribute, value, err string }{
+		{"thrift scheme", "hms_uri", "thrift://metastore.example.com:9083", "must be host:port"},
+		{"no port", "hms_uri", "metastore.example.com", "must be host:port"},
+		{"not hdfs", "warehouse_uri", "s3://bucket/warehouse", "must be an absolute URI"},
+		{"no path", "warehouse_uri", "hdfs://nameservice1", "must be an absolute URI"},
+		{"dotted namespace", "namespace", "chalk.dev", "must contain only letters"},
+		{"short principal", "kerberos_service_principal", "hive@EXAMPLE.COM", "service/hostname@REALM"},
+		{"empty principal", "kerberos_service_principal", "", "service/hostname@REALM"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var iceberg strings.Builder
+			iceberg.WriteString("    hms_hdfs = {\n")
+			for attribute, value := range valid {
+				if attribute == tc.attribute {
+					value = tc.value
+				}
+				iceberg.WriteString(fmt.Sprintf("      %s = %q\n", attribute, value))
+			}
+			resource.Test(t, resource.TestCase{
+				ProtoV6ProviderFactories: testProtoV6ProviderFactories(),
+				Steps: []resource.TestStep{{
+					Config:      hmsHdfsConfig(server.URL, iceberg.String()+"    }"),
+					PlanOnly:    true,
+					ExpectError: regexp.MustCompile(tc.err),
 				}},
 			})
 		})
