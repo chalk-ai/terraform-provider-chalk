@@ -144,24 +144,64 @@ func TestUnmanagedClusterBGPEmptyOfflineStoreTopics(t *testing.T) {
 	})
 }
 
-func TestUnmanagedClusterBGPKerberosValidation(t *testing.T) {
+// TestUnmanagedClusterBGPSwitchToKerberos verifies that switching from a password to Kerberos drops
+// the stored SASL secret, whether it was configured or found by the server.
+func TestUnmanagedClusterBGPSwitchToKerberos(t *testing.T) {
 	t.Parallel()
 	server := setupMockBuilderServerBGP(t)
 
-	for name, tc := range map[string]struct{ kafka, kerberos string }{
-		"principal without kerberos block": {kafka: testBGPKafkaKerberosHCL},
-		"service name without principal":   {kafka: `    kerberos_service_name = "kafka"`},
-		"conf secret with realm": {kerberos: `
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: bgpKerberosConfig(server.URL, `    sasl_secret = "old-secret"`, ""),
+				Check:  resource.TestCheckResourceAttr(testBGPResource, "kafka.sasl_secret", "old-secret"),
+			},
+			{
+				Config: bgpKerberosConfig(server.URL, testBGPKafkaKerberosHCL, `
   kerberos = {
     keytab_secret_name = "keytab-secret"
-    conf_secret_name   = "krb5-secret"
     realm              = "EXAMPLE.COM"
-  }`},
-		"kdc without realm": {kerberos: `
-  kerberos = {
-    keytab_secret_name = "keytab-secret"
-    kdc_master         = "kdc.example.com"
-  }`},
+  }`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckNoResourceAttr(testBGPResource, "kafka.sasl_secret"),
+					func(*terraform.State) error {
+						captured := server.GetCapturedRequests("CreateClusterBackgroundPersistence")
+						require.NotEmpty(t, captured)
+						assert.Empty(t, captured[len(captured)-1].(*serverv1.CreateClusterBackgroundPersistenceRequest).Specs.KafkaSaslSecret)
+						return nil
+					},
+				),
+			},
+		},
+	})
+}
+
+func TestUnmanagedClusterBGPKerberosValidation(t *testing.T) {
+	t.Parallel()
+	server := setupMockBuilderServerBGP(t)
+	kerberos := func(attributes string) string {
+		return "  kerberos = {\n    keytab_secret_name = \"keytab-secret\"\n" + attributes + "\n  }"
+	}
+
+	for name, tc := range map[string]struct{ kafka, kerberos, err string }{
+		"principal without kerberos block": {kafka: testBGPKafkaKerberosHCL, err: "Invalid Attribute Combination"},
+		"service name without principal":   {kafka: `kerberos_service_name = "kafka"`, err: "Invalid Attribute Combination"},
+		"GSSAPI without principal":         {kafka: `sasl_mechanism = "GSSAPI"`, kerberos: kerberos(""), err: "kafka.kerberos_principal is required"},
+		"principal with another mechanism": {
+			kafka: "sasl_mechanism = \"SCRAM-SHA-512\"\nkerberos_principal = \"chalk@EXAMPLE.COM\"", kerberos: kerberos(""),
+			err: "requires kafka.sasl_mechanism to be",
+		},
+		"principal without realm": {
+			kafka: "sasl_mechanism = \"GSSAPI\"\nkerberos_principal = \"chalk\"", kerberos: kerberos(""),
+			err: "must look like name@REALM",
+		},
+		"conf secret with realm": {
+			kerberos: kerberos("conf_secret_name = \"krb5-secret\"\nrealm = \"EXAMPLE.COM\""), err: "Invalid Attribute Combination",
+		},
+		"kdc without realm":        {kerberos: kerberos(`kdc_master = "kdc.example.com"`), err: "Invalid Attribute Combination"},
+		"empty string":             {kerberos: kerberos(`realm = ""`), err: "string length must be at least 1"},
+		"empty service principals": {kerberos: kerberos(`service_principals = []`), err: "at least 1 elements"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -170,7 +210,7 @@ func TestUnmanagedClusterBGPKerberosValidation(t *testing.T) {
 				Steps: []resource.TestStep{{
 					Config:      bgpKerberosConfig(server.URL, tc.kafka, tc.kerberos),
 					PlanOnly:    true,
-					ExpectError: regexp.MustCompile("Invalid Attribute Combination"),
+					ExpectError: regexp.MustCompile(tc.err),
 				}},
 			})
 		})

@@ -3,12 +3,14 @@ package provider
 import (
 	"context"
 	"fmt"
+	"regexp"
 
 	"github.com/chalk-ai/terraform-provider-chalk/client"
 
 	"connectrpc.com/connect"
 	serverv1 "github.com/chalk-ai/chalk-go/gen/chalk/server/v1"
 	serverv1connect "github.com/chalk-ai/chalk-go/gen/chalk/server/v1/serverv1connect"
+	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/resourcevalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -25,6 +27,13 @@ import (
 var _ resource.Resource = &UnmanagedClusterBackgroundPersistenceResource{}
 var _ resource.ResourceWithImportState = &UnmanagedClusterBackgroundPersistenceResource{}
 var _ resource.ResourceWithConfigValidators = &UnmanagedClusterBackgroundPersistenceResource{}
+var _ resource.ResourceWithValidateConfig = &UnmanagedClusterBackgroundPersistenceResource{}
+var _ resource.ResourceWithModifyPlan = &UnmanagedClusterBackgroundPersistenceResource{}
+
+// kafkaSASLMechanismGSSAPI is the Kafka SASL mechanism for Kerberos.
+const kafkaSASLMechanismGSSAPI = "GSSAPI"
+
+var kerberosPrincipalPattern = regexp.MustCompile(`^[^@\s]+@[^@\s]+$`)
 
 func NewUnmanagedClusterBackgroundPersistenceResource() resource.Resource {
 	return &UnmanagedClusterBackgroundPersistenceResource{}
@@ -115,6 +124,47 @@ func (r *UnmanagedClusterBackgroundPersistenceResource) ConfigValidators(_ conte
 			path.MatchRoot("google_pubsub"),
 			path.MatchRoot("kafka"),
 		),
+	}
+}
+
+// ValidateConfig checks that Kerberos settings and the SASL mechanism agree, as the server requires.
+func (r *UnmanagedClusterBackgroundPersistenceResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var kafka types.Object
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("kafka"), &kafka)...)
+	if resp.Diagnostics.HasError() || kafka.IsNull() || kafka.IsUnknown() {
+		return
+	}
+	mechanism, ok := kafka.Attributes()["sasl_mechanism"].(types.String)
+	if !ok || mechanism.IsUnknown() {
+		return
+	}
+	principal := kafka.Attributes()["kerberos_principal"]
+	principalPath := path.Root("kafka").AtName("kerberos_principal")
+	if mechanism.ValueString() == kafkaSASLMechanismGSSAPI {
+		if principal.IsNull() {
+			resp.Diagnostics.AddAttributeError(principalPath, "Invalid Attribute Combination",
+				"kafka.kerberos_principal is required when kafka.sasl_mechanism is \"GSSAPI\".")
+		}
+	} else if !principal.IsNull() {
+		resp.Diagnostics.AddAttributeError(principalPath, "Invalid Attribute Combination",
+			"kafka.kerberos_principal requires kafka.sasl_mechanism to be \"GSSAPI\".")
+	}
+}
+
+// ModifyPlan drops a previously stored sasl_secret when Kafka uses Kerberos, which has no password.
+func (r *UnmanagedClusterBackgroundPersistenceResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.Plan.Raw.IsNull() {
+		return
+	}
+	var planned, configured types.Object
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("kafka"), &planned)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("kafka"), &configured)...)
+	if resp.Diagnostics.HasError() || planned.IsNull() || planned.IsUnknown() || configured.IsNull() || configured.IsUnknown() {
+		return
+	}
+	mechanism, ok := planned.Attributes()["sasl_mechanism"].(types.String)
+	if ok && mechanism.ValueString() == kafkaSASLMechanismGSSAPI && configured.Attributes()["sasl_secret"].IsNull() {
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("kafka").AtName("sasl_secret"), types.StringNull())...)
 	}
 }
 
@@ -220,6 +270,7 @@ func (r *UnmanagedClusterBackgroundPersistenceResource) Schema(ctx context.Conte
 				MarkdownDescription: "Kerberos client principal (`name@REALM`) that writers and engines use to log in to Kafka. Requires `sasl_mechanism = \"GSSAPI\"`.",
 				Optional:            true,
 				Validators: []validator.String{
+					stringvalidator.RegexMatches(kerberosPrincipalPattern, "must look like name@REALM"),
 					stringvalidator.AlsoRequires(
 						path.MatchRelative().AtParent().AtName("sasl_mechanism"),
 						path.MatchRoot("kerberos"),
@@ -230,6 +281,7 @@ func (r *UnmanagedClusterBackgroundPersistenceResource) Schema(ctx context.Conte
 				MarkdownDescription: "Kerberos service name of the Kafka brokers. Clients use `kafka` if not set. Requires `kerberos_principal`.",
 				Optional:            true,
 				Validators: []validator.String{
+					stringvalidator.LengthAtLeast(1),
 					stringvalidator.AlsoRequires(path.MatchRelative().AtParent().AtName("kerberos_principal")),
 				},
 			},
@@ -268,11 +320,13 @@ func (r *UnmanagedClusterBackgroundPersistenceResource) Schema(ctx context.Conte
 			"keytab_secret_name": schema.StringAttribute{
 				MarkdownDescription: "Name of the Kubernetes secret holding the keytab, under the key `keytab`",
 				Required:            true,
+				Validators:          []validator.String{stringvalidator.LengthAtLeast(1)},
 			},
 			"conf_secret_name": schema.StringAttribute{
 				MarkdownDescription: "Name of the Kubernetes secret holding `krb5.conf`, under the key `krb5.conf`. Conflicts with `realm` and `kdc_master`.",
 				Optional:            true,
 				Validators: []validator.String{
+					stringvalidator.LengthAtLeast(1),
 					stringvalidator.ConflictsWith(
 						path.MatchRelative().AtParent().AtName("realm"),
 						path.MatchRelative().AtParent().AtName("kdc_master"),
@@ -282,21 +336,25 @@ func (r *UnmanagedClusterBackgroundPersistenceResource) Schema(ctx context.Conte
 			"realm": schema.StringAttribute{
 				MarkdownDescription: "Kerberos realm, used to generate `krb5.conf` when `conf_secret_name` is not set",
 				Optional:            true,
+				Validators:          []validator.String{stringvalidator.LengthAtLeast(1)},
 			},
 			"kdc_master": schema.StringAttribute{
 				MarkdownDescription: "Address of the KDC, used to generate `krb5.conf`. Requires `realm`.",
 				Optional:            true,
 				Validators: []validator.String{
+					stringvalidator.LengthAtLeast(1),
 					stringvalidator.AlsoRequires(path.MatchRelative().AtParent().AtName("realm")),
 				},
 			},
 			"kdc_conf_secret_name": schema.StringAttribute{
 				MarkdownDescription: "Name of the Kubernetes secret holding `kdc.conf`, under the key `kdc.conf`",
 				Optional:            true,
+				Validators:          []validator.String{stringvalidator.LengthAtLeast(1)},
 			},
 			"service_principals": schema.ListNestedAttribute{
 				MarkdownDescription: "Service principals to use for specific hosts",
 				Optional:            true,
+				Validators:          []validator.List{listvalidator.SizeAtLeast(1)},
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
 						"host": schema.StringAttribute{
