@@ -19,6 +19,7 @@ For migration guidance and non-schema changes, see the [project changelog](https
 - Added attribute `chalk_offline_store_connection.iceberg.hms_hdfs.kerberos_service_principal` (`string`).
 - Added attribute `chalk_offline_store_connection.iceberg.hms_hdfs.namespace` (`string`).
 - Added attribute `chalk_offline_store_connection.iceberg.hms_hdfs.warehouse_uri` (`string`).
+- Added attribute `chalk_service_token.environment_id` (`string`).
 - Added attribute `chalk_unmanaged_cluster_background_persistence.kafka.kerberos_principal` (`string`).
 - Added attribute `chalk_unmanaged_cluster_background_persistence.kafka.kerberos_service_name` (`string`).
 - Changed attribute `chalk_unmanaged_cluster_background_persistence.kafka.offline_store_bus_streaming_write_topic_id` from required to not required.
