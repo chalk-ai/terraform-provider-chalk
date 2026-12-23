@@ -3,19 +3,23 @@ package provider
 import (
 	"context"
 	"fmt"
+	"regexp"
 
 	"github.com/chalk-ai/terraform-provider-chalk/client"
 
 	"connectrpc.com/connect"
 	serverv1 "github.com/chalk-ai/chalk-go/gen/chalk/server/v1"
 	serverv1connect "github.com/chalk-ai/chalk-go/gen/chalk/server/v1/serverv1connect"
+	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/resourcevalidator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
@@ -23,6 +27,13 @@ import (
 var _ resource.Resource = &UnmanagedClusterBackgroundPersistenceResource{}
 var _ resource.ResourceWithImportState = &UnmanagedClusterBackgroundPersistenceResource{}
 var _ resource.ResourceWithConfigValidators = &UnmanagedClusterBackgroundPersistenceResource{}
+var _ resource.ResourceWithValidateConfig = &UnmanagedClusterBackgroundPersistenceResource{}
+var _ resource.ResourceWithModifyPlan = &UnmanagedClusterBackgroundPersistenceResource{}
+
+// kafkaSASLMechanismGSSAPI is the Kafka SASL mechanism for Kerberos.
+const kafkaSASLMechanismGSSAPI = "GSSAPI"
+
+var kerberosPrincipalPattern = regexp.MustCompile(`^[^@\s]+@[^@\s]+$`)
 
 func NewUnmanagedClusterBackgroundPersistenceResource() resource.Resource {
 	return &UnmanagedClusterBackgroundPersistenceResource{}
@@ -48,6 +59,21 @@ type UnmanagedClusterBGPersistenceModel struct {
 	Writers                                     types.List            `tfsdk:"writers"`
 	GooglePubSub                                *BGPGooglePubSubModel `tfsdk:"google_pubsub"`
 	Kafka                                       *BGPKafkaModel        `tfsdk:"kafka"`
+	Kerberos                                    *BGPKerberosModel     `tfsdk:"kerberos"`
+}
+
+type BGPKerberosModel struct {
+	KeytabSecretName  types.String                       `tfsdk:"keytab_secret_name"`
+	ConfSecretName    types.String                       `tfsdk:"conf_secret_name"`
+	Realm             types.String                       `tfsdk:"realm"`
+	KdcMaster         types.String                       `tfsdk:"kdc_master"`
+	KdcConfSecretName types.String                       `tfsdk:"kdc_conf_secret_name"`
+	ServicePrincipals []BGPKerberosServicePrincipalModel `tfsdk:"service_principals"`
+}
+
+type BGPKerberosServicePrincipalModel struct {
+	Host             types.String `tfsdk:"host"`
+	ServicePrincipal types.String `tfsdk:"service_principal"`
 }
 
 type BGPGooglePubSubModel struct {
@@ -83,6 +109,8 @@ type BGPKafkaModel struct {
 	BootstrapServers                     types.String `tfsdk:"bootstrap_servers"`
 	SaslMechanism                        types.String `tfsdk:"sasl_mechanism"`
 	SecurityProtocol                     types.String `tfsdk:"security_protocol"`
+	KerberosPrincipal                    types.String `tfsdk:"kerberos_principal"`
+	KerberosServiceName                  types.String `tfsdk:"kerberos_service_name"`
 	DlqTopic                             types.String `tfsdk:"dlq_topic"`
 	OfflineStoreBusUploadTopicId         types.String `tfsdk:"offline_store_bus_upload_topic_id"`
 	OfflineStoreBusStreamingWriteTopicId types.String `tfsdk:"offline_store_bus_streaming_write_topic_id"`
@@ -96,6 +124,47 @@ func (r *UnmanagedClusterBackgroundPersistenceResource) ConfigValidators(_ conte
 			path.MatchRoot("google_pubsub"),
 			path.MatchRoot("kafka"),
 		),
+	}
+}
+
+// ValidateConfig checks that Kerberos settings and the SASL mechanism agree, as the server requires.
+func (r *UnmanagedClusterBackgroundPersistenceResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var kafka types.Object
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("kafka"), &kafka)...)
+	if resp.Diagnostics.HasError() || kafka.IsNull() || kafka.IsUnknown() {
+		return
+	}
+	mechanism, ok := kafka.Attributes()["sasl_mechanism"].(types.String)
+	if !ok || mechanism.IsUnknown() {
+		return
+	}
+	principal := kafka.Attributes()["kerberos_principal"]
+	principalPath := path.Root("kafka").AtName("kerberos_principal")
+	if mechanism.ValueString() == kafkaSASLMechanismGSSAPI {
+		if principal.IsNull() {
+			resp.Diagnostics.AddAttributeError(principalPath, "Invalid Attribute Combination",
+				"kafka.kerberos_principal is required when kafka.sasl_mechanism is \"GSSAPI\".")
+		}
+	} else if !principal.IsNull() {
+		resp.Diagnostics.AddAttributeError(principalPath, "Invalid Attribute Combination",
+			"kafka.kerberos_principal requires kafka.sasl_mechanism to be \"GSSAPI\".")
+	}
+}
+
+// ModifyPlan drops a previously stored sasl_secret when Kafka uses Kerberos, which has no password.
+func (r *UnmanagedClusterBackgroundPersistenceResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.Plan.Raw.IsNull() {
+		return
+	}
+	var planned, configured types.Object
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("kafka"), &planned)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("kafka"), &configured)...)
+	if resp.Diagnostics.HasError() || planned.IsNull() || planned.IsUnknown() || configured.IsNull() || configured.IsUnknown() {
+		return
+	}
+	mechanism, ok := planned.Attributes()["sasl_mechanism"].(types.String)
+	if ok && mechanism.ValueString() == kafkaSASLMechanismGSSAPI && configured.Attributes()["sasl_secret"].IsNull() {
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("kafka").AtName("sasl_secret"), types.StringNull())...)
 	}
 }
 
@@ -194,8 +263,27 @@ func (r *UnmanagedClusterBackgroundPersistenceResource) Schema(ctx context.Conte
 				},
 			},
 			"sasl_mechanism": schema.StringAttribute{
-				MarkdownDescription: "Kafka SASL mechanism",
+				MarkdownDescription: "Kafka SASL mechanism. `GSSAPI` (Kerberos) also requires `kerberos_principal` and the top-level `kerberos` block.",
 				Optional:            true,
+			},
+			"kerberos_principal": schema.StringAttribute{
+				MarkdownDescription: "Kerberos client principal (`name@REALM`) that writers and engines use to log in to Kafka. Requires `sasl_mechanism = \"GSSAPI\"`.",
+				Optional:            true,
+				Validators: []validator.String{
+					stringvalidator.RegexMatches(kerberosPrincipalPattern, "must look like name@REALM"),
+					stringvalidator.AlsoRequires(
+						path.MatchRelative().AtParent().AtName("sasl_mechanism"),
+						path.MatchRoot("kerberos"),
+					),
+				},
+			},
+			"kerberos_service_name": schema.StringAttribute{
+				MarkdownDescription: "Kerberos service name of the Kafka brokers. Clients use `kafka` if not set. Requires `kerberos_principal`.",
+				Optional:            true,
+				Validators: []validator.String{
+					stringvalidator.LengthAtLeast(1),
+					stringvalidator.AlsoRequires(path.MatchRelative().AtParent().AtName("kerberos_principal")),
+				},
 			},
 			"security_protocol": schema.StringAttribute{
 				MarkdownDescription: "Kafka security protocol",
@@ -206,12 +294,13 @@ func (r *UnmanagedClusterBackgroundPersistenceResource) Schema(ctx context.Conte
 				Required:            true,
 			},
 			"offline_store_bus_upload_topic_id": schema.StringAttribute{
-				MarkdownDescription: "Offline store bus upload topic ID",
-				Required:            true,
+				MarkdownDescription: "Offline store bus upload topic ID. Only needed by writers that load results into the offline store.",
+				Optional:            true,
 			},
 			"offline_store_bus_streaming_write_topic_id": schema.StringAttribute{
-				MarkdownDescription: "Offline store bus streaming write topic ID",
-				Required:            true,
+				MarkdownDescription: "Offline store bus streaming write topic ID. Only needed by writers that stream results into the offline store; " +
+					"if not set, the server uses its default topic name.",
+				Optional: true,
 			},
 			"metrics_bus_topic_id": schema.StringAttribute{
 				MarkdownDescription: "Metrics bus topic ID",
@@ -220,6 +309,64 @@ func (r *UnmanagedClusterBackgroundPersistenceResource) Schema(ctx context.Conte
 			"result_bus_topic_id": schema.StringAttribute{
 				MarkdownDescription: "Result bus topic ID",
 				Required:            true,
+			},
+		},
+	}
+
+	kerberosSchema := schema.SingleNestedAttribute{
+		MarkdownDescription: "Kerberos client configuration for the writers. The referenced Kubernetes secrets must already exist in `namespace`.",
+		Optional:            true,
+		Attributes: map[string]schema.Attribute{
+			"keytab_secret_name": schema.StringAttribute{
+				MarkdownDescription: "Name of the Kubernetes secret holding the keytab, under the key `keytab`",
+				Required:            true,
+				Validators:          []validator.String{stringvalidator.LengthAtLeast(1)},
+			},
+			"conf_secret_name": schema.StringAttribute{
+				MarkdownDescription: "Name of the Kubernetes secret holding `krb5.conf`, under the key `krb5.conf`. Conflicts with `realm` and `kdc_master`.",
+				Optional:            true,
+				Validators: []validator.String{
+					stringvalidator.LengthAtLeast(1),
+					stringvalidator.ConflictsWith(
+						path.MatchRelative().AtParent().AtName("realm"),
+						path.MatchRelative().AtParent().AtName("kdc_master"),
+					),
+				},
+			},
+			"realm": schema.StringAttribute{
+				MarkdownDescription: "Kerberos realm, used to generate `krb5.conf` when `conf_secret_name` is not set",
+				Optional:            true,
+				Validators:          []validator.String{stringvalidator.LengthAtLeast(1)},
+			},
+			"kdc_master": schema.StringAttribute{
+				MarkdownDescription: "Address of the KDC, used to generate `krb5.conf`. Requires `realm`.",
+				Optional:            true,
+				Validators: []validator.String{
+					stringvalidator.LengthAtLeast(1),
+					stringvalidator.AlsoRequires(path.MatchRelative().AtParent().AtName("realm")),
+				},
+			},
+			"kdc_conf_secret_name": schema.StringAttribute{
+				MarkdownDescription: "Name of the Kubernetes secret holding `kdc.conf`, under the key `kdc.conf`",
+				Optional:            true,
+				Validators:          []validator.String{stringvalidator.LengthAtLeast(1)},
+			},
+			"service_principals": schema.ListNestedAttribute{
+				MarkdownDescription: "Service principals to use for specific hosts",
+				Optional:            true,
+				Validators:          []validator.List{listvalidator.SizeAtLeast(1)},
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"host": schema.StringAttribute{
+							MarkdownDescription: "Host the service principal applies to",
+							Required:            true,
+						},
+						"service_principal": schema.StringAttribute{
+							MarkdownDescription: "Kerberos service principal",
+							Required:            true,
+						},
+					},
+				},
 			},
 		},
 	}
@@ -286,6 +433,7 @@ func (r *UnmanagedClusterBackgroundPersistenceResource) Schema(ctx context.Conte
 			"writers":       bgpUnmanagedWritersSchemaAttribute,
 			"google_pubsub": googlePubSubSchema,
 			"kafka":         kafkaSchema,
+			"kerberos":      kerberosSchema,
 		},
 	}
 }
@@ -317,6 +465,55 @@ func applyApiServerHostDefault(data *UnmanagedClusterBGPersistenceModel, default
 	}
 }
 
+func bgpKerberosTFToProto(data *BGPKerberosModel) *serverv1.KerberosConfig {
+	if data == nil {
+		return nil
+	}
+	config := &serverv1.KerberosConfig{
+		KeytabSecretName:  data.KeytabSecretName.ValueString(),
+		ConfSecretName:    data.ConfSecretName.ValueString(),
+		Realm:             data.Realm.ValueString(),
+		KdcMaster:         data.KdcMaster.ValueString(),
+		KdcConfSecretName: data.KdcConfSecretName.ValueString(),
+	}
+	for _, sp := range data.ServicePrincipals {
+		config.ServicePrincipals = append(config.ServicePrincipals, &serverv1.KerberosServicePrincipal{
+			Host:             sp.Host.ValueString(),
+			ServicePrincipal: sp.ServicePrincipal.ValueString(),
+		})
+	}
+	return config
+}
+
+func bgpKerberosProtoToTF(config *serverv1.KerberosConfig) *BGPKerberosModel {
+	if config == nil {
+		return nil
+	}
+	data := &BGPKerberosModel{
+		KeytabSecretName:  types.StringValue(config.KeytabSecretName),
+		ConfSecretName:    optionalStringValue(config.ConfSecretName),
+		Realm:             optionalStringValue(config.Realm),
+		KdcMaster:         optionalStringValue(config.KdcMaster),
+		KdcConfSecretName: optionalStringValue(config.KdcConfSecretName),
+	}
+	for _, sp := range config.ServicePrincipals {
+		data.ServicePrincipals = append(data.ServicePrincipals, BGPKerberosServicePrincipalModel{
+			Host:             types.StringValue(sp.Host),
+			ServicePrincipal: types.StringValue(sp.ServicePrincipal),
+		})
+	}
+	return data
+}
+
+// optionalTopicValue maps an unset topic to null, but keeps an explicit "" from state. The offline
+// store topics used to be required, so existing configurations may set them to "".
+func optionalTopicValue(topic string, prior types.String) types.String {
+	if topic == "" && prior.Equal(types.StringValue("")) {
+		return prior
+	}
+	return optionalStringValue(topic)
+}
+
 func buildUnmanagedBGPProtoRequest(ctx context.Context, data *UnmanagedClusterBGPersistenceModel) (*serverv1.CreateClusterBackgroundPersistenceRequest, error) {
 	protoWriters, diags := bgpWritersTFToProto(ctx, data.Writers)
 	if diags.HasError() {
@@ -328,6 +525,7 @@ func buildUnmanagedBGPProtoRequest(ctx context.Context, data *UnmanagedClusterBG
 	}
 
 	commonSpecs.Namespace = data.Namespace.ValueString()
+	commonSpecs.Kerberos = bgpKerberosTFToProto(data.Kerberos)
 
 	if !data.OfflineStoreUploadBucketName.IsNull() {
 		commonSpecs.BqUploadBucket = data.OfflineStoreUploadBucketName.ValueString()
@@ -389,6 +587,8 @@ func buildUnmanagedBGPProtoRequest(ctx context.Context, data *UnmanagedClusterBG
 		if !k.SecurityProtocol.IsNull() {
 			deploymentSpecs.KafkaSecurityProtocol = k.SecurityProtocol.ValueString()
 		}
+		deploymentSpecs.ChalkKafkaKerberosPrincipal = k.KerberosPrincipal.ValueString()
+		deploymentSpecs.ChalkKafkaKerberosServiceName = k.KerberosServiceName.ValueString()
 		commonSpecs.KafkaDlqTopic = k.DlqTopic.ValueString()
 		commonSpecs.BqUploadTopic = k.OfflineStoreBusUploadTopicId.ValueString()
 		commonSpecs.BigqueryStreamingWriteTopic = k.OfflineStoreBusStreamingWriteTopicId.ValueString()
@@ -451,6 +651,14 @@ func (r *UnmanagedClusterBackgroundPersistenceResource) refreshStateAfterWrite(
 		}
 		if specs.KafkaSaslSecret != "" {
 			data.Kafka.SaslSecret = types.StringValue(specs.KafkaSaslSecret)
+		}
+		// The server has no SASL secret when Kafka uses Kerberos. Terraform rejects values that are
+		// still unknown after apply.
+		if data.Kafka.BootstrapServers.IsUnknown() {
+			data.Kafka.BootstrapServers = types.StringNull()
+		}
+		if data.Kafka.SaslSecret.IsUnknown() {
+			data.Kafka.SaslSecret = types.StringNull()
 		}
 	}
 
@@ -586,9 +794,13 @@ func (r *UnmanagedClusterBackgroundPersistenceResource) Read(ctx context.Context
 			data.BusWriterImageRust = types.StringNull()
 		}
 
+		data.Kerberos = bgpKerberosProtoToTF(common.Kerberos)
+
 		// Reconstruct google_pubsub or kafka block based on which bus type is configured.
 		// Kafka is identified by the presence of kafka-specific deployment fields.
-		if bg.Specs.KafkaSaslSecret != "" || bg.Specs.KafkaBootstrapServers != "" {
+		usesKafka := bg.Specs.KafkaSaslSecret != "" || bg.Specs.KafkaBootstrapServers != "" ||
+			bg.Specs.KafkaSaslMechanism == kafkaSASLMechanismGSSAPI
+		if usesKafka {
 			data.GooglePubSub = nil
 		} else {
 			// PubSub mode: all four sub-blocks are Required in the schema, so always populate them.
@@ -614,7 +826,12 @@ func (r *UnmanagedClusterBackgroundPersistenceResource) Read(ctx context.Context
 		}
 
 		// Reconstruct kafka block if kafka fields are set
-		if bg.Specs.KafkaSaslSecret != "" || bg.Specs.KafkaBootstrapServers != "" {
+		if usesKafka {
+			var priorUploadTopic, priorStreamingWriteTopic types.String
+			if data.Kafka != nil {
+				priorUploadTopic = data.Kafka.OfflineStoreBusUploadTopicId
+				priorStreamingWriteTopic = data.Kafka.OfflineStoreBusStreamingWriteTopicId
+			}
 			data.Kafka = &BGPKafkaModel{}
 			if bg.Specs.KafkaSaslSecret != "" {
 				data.Kafka.SaslSecret = types.StringValue(bg.Specs.KafkaSaslSecret)
@@ -636,9 +853,11 @@ func (r *UnmanagedClusterBackgroundPersistenceResource) Read(ctx context.Context
 			} else {
 				data.Kafka.SecurityProtocol = types.StringNull()
 			}
+			data.Kafka.KerberosPrincipal = optionalStringValue(bg.Specs.ChalkKafkaKerberosPrincipal)
+			data.Kafka.KerberosServiceName = optionalStringValue(bg.Specs.ChalkKafkaKerberosServiceName)
 			data.Kafka.DlqTopic = types.StringValue(common.KafkaDlqTopic)
-			data.Kafka.OfflineStoreBusUploadTopicId = types.StringValue(common.BqUploadTopic)
-			data.Kafka.OfflineStoreBusStreamingWriteTopicId = types.StringValue(common.BigqueryStreamingWriteTopic)
+			data.Kafka.OfflineStoreBusUploadTopicId = optionalTopicValue(common.BqUploadTopic, priorUploadTopic)
+			data.Kafka.OfflineStoreBusStreamingWriteTopicId = optionalTopicValue(common.BigqueryStreamingWriteTopic, priorStreamingWriteTopic)
 			data.Kafka.MetricsBusTopicId = types.StringValue(common.MetricsBusTopicId)
 			data.Kafka.ResultBusTopicId = types.StringValue(common.ResultBusTopicId)
 		} else {

@@ -35,6 +35,7 @@ Chalk unmanaged cluster background persistence resource.
 - `bus_writer_image_rust` (String) Rust bus writer image. Only set this if instructed to by Chalk.
 - `google_pubsub` (Attributes) Google PubSub bus configuration. Exactly one of `google_pubsub` or `kafka` must be provided. (see [below for nested schema](#nestedatt--google_pubsub))
 - `kafka` (Attributes) Kafka bus configuration. Exactly one of `google_pubsub` or `kafka` must be provided. (see [below for nested schema](#nestedatt--kafka))
+- `kerberos` (Attributes) Kerberos client configuration for the writers. The referenced Kubernetes secrets must already exist in `namespace`. (see [below for nested schema](#nestedatt--kerberos))
 - `offline_store_snowflake_storage_integration_name` (String) Snowflake storage integration name
 - `offline_store_upload_bucket_name` (String) Bucket name used for offline store uploads
 
@@ -169,13 +170,39 @@ Required:
 
 - `dlq_topic` (String) Kafka DLQ topic
 - `metrics_bus_topic_id` (String) Metrics bus topic ID
-- `offline_store_bus_streaming_write_topic_id` (String) Offline store bus streaming write topic ID
-- `offline_store_bus_upload_topic_id` (String) Offline store bus upload topic ID
 - `result_bus_topic_id` (String) Result bus topic ID
 
 Optional:
 
 - `bootstrap_servers` (String) Kafka bootstrap servers; if not provided, auto-discovery will be used. Canonical form is expected, e.g. 'broker1.example.com:9092,broker2.example.com:9092'
-- `sasl_mechanism` (String) Kafka SASL mechanism
+- `kerberos_principal` (String) Kerberos client principal (`name@REALM`) that writers and engines use to log in to Kafka. Requires `sasl_mechanism = "GSSAPI"`.
+- `kerberos_service_name` (String) Kerberos service name of the Kafka brokers. Clients use `kafka` if not set. Requires `kerberos_principal`.
+- `offline_store_bus_streaming_write_topic_id` (String) Offline store bus streaming write topic ID. Only needed by writers that stream results into the offline store; if not set, the server uses its default topic name.
+- `offline_store_bus_upload_topic_id` (String) Offline store bus upload topic ID. Only needed by writers that load results into the offline store.
+- `sasl_mechanism` (String) Kafka SASL mechanism. `GSSAPI` (Kerberos) also requires `kerberos_principal` and the top-level `kerberos` block.
 - `sasl_secret` (String) Kafka SASL secret; if not provided, auto-discovery will be used. Refer to https://docs.aws.amazon.com/msk/latest/developerguide/msk-password-tutorial.html.
 - `security_protocol` (String) Kafka security protocol
+
+
+<a id="nestedatt--kerberos"></a>
+### Nested Schema for `kerberos`
+
+Required:
+
+- `keytab_secret_name` (String) Name of the Kubernetes secret holding the keytab, under the key `keytab`
+
+Optional:
+
+- `conf_secret_name` (String) Name of the Kubernetes secret holding `krb5.conf`, under the key `krb5.conf`. Conflicts with `realm` and `kdc_master`.
+- `kdc_conf_secret_name` (String) Name of the Kubernetes secret holding `kdc.conf`, under the key `kdc.conf`
+- `kdc_master` (String) Address of the KDC, used to generate `krb5.conf`. Requires `realm`.
+- `realm` (String) Kerberos realm, used to generate `krb5.conf` when `conf_secret_name` is not set
+- `service_principals` (Attributes List) Service principals to use for specific hosts (see [below for nested schema](#nestedatt--kerberos--service_principals))
+
+<a id="nestedatt--kerberos--service_principals"></a>
+### Nested Schema for `kerberos.service_principals`
+
+Required:
+
+- `host` (String) Host the service principal applies to
+- `service_principal` (String) Kerberos service principal
