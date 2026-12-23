@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* Add `iceberg.hms_hdfs` to `chalk_offline_store_connection` for Iceberg offline stores with a Hive Metastore catalog and HDFS storage, with optional Kerberos. Exactly one of `glue_s3` or `hms_hdfs` must be set. Requires a Chalk API server that supports Hive Metastore offline stores.
+* Update `chalk-go` and its generated protobuf module to `v1.3.40`.
+
 ## 1.6.0
 
 * Add optional `aggregator_scaling` (`replicas`, `max_replicas`), `customer_aggregator` (`request`, `replicas`, `max_replicas`) and `vector_statsd` (`listen_on_standard_udp_port`) to `chalk_telemetry`, so aggregator autoscaling, customer aggregator sizing and the StatsD standard-port listener can be managed in Terraform instead of the Chalk UI. Like `victoria_metrics`, only explicitly configured fields are managed: omitting a field leaves the live value unchanged, and removing a block relinquishes ownership without clearing it.

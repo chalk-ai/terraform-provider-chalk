@@ -455,6 +455,7 @@ func updateStateFromTelemetrySpec(data *TelemetryResourceModel, spec *serverv1.T
 			})
 		}
 		data.ClickhouseDeploymentSpec = types.ObjectValueMust(clickhouseDeploymentSpecAttrTypes, map[string]attr.Value{
+			//lint:ignore SA1019 Retain the existing version attribute; the server ignores it.
 			"version":    types.StringValue(ch.ClickHouseVersion),
 			"gateway_id": gatewayId,
 			//lint:ignore SA1019 Retain the existing Terraform resource-sizing attributes for clusters without machine types.
