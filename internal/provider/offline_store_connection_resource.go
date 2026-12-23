@@ -9,6 +9,7 @@ import (
 
 	"connectrpc.com/connect"
 	serverv1 "github.com/chalk-ai/chalk-go/gen/chalk/server/v1"
+	"github.com/hashicorp/terraform-plugin-framework-validators/objectvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/resourcevalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -66,7 +67,15 @@ type BigQueryConnectionModel struct {
 }
 
 type IcebergConnectionModel struct {
-	GlueS3 *IcebergGlueS3Model `tfsdk:"glue_s3"`
+	GlueS3  *IcebergGlueS3Model  `tfsdk:"glue_s3"`
+	HmsHdfs *IcebergHmsHdfsModel `tfsdk:"hms_hdfs"`
+}
+
+type IcebergHmsHdfsModel struct {
+	HmsUri                   types.String `tfsdk:"hms_uri"`
+	WarehouseUri             types.String `tfsdk:"warehouse_uri"`
+	Namespace                types.String `tfsdk:"namespace"`
+	KerberosServicePrincipal types.String `tfsdk:"kerberos_service_principal"`
 }
 
 type IcebergGlueS3Model struct {
@@ -187,12 +196,15 @@ func (r *OfflineStoreConnectionResource) Schema(ctx context.Context, req resourc
 				},
 			},
 			"iceberg": schema.SingleNestedAttribute{
-				MarkdownDescription: "Iceberg offline store connection configuration using AWS Glue catalog and S3 storage.",
+				MarkdownDescription: "Iceberg offline store connection configuration. Exactly one of `glue_s3` or `hms_hdfs` must be provided.",
 				Optional:            true,
 				Attributes: map[string]schema.Attribute{
 					"glue_s3": schema.SingleNestedAttribute{
 						MarkdownDescription: "Iceberg configuration with AWS Glue catalog and S3 storage.",
-						Required:            true,
+						Optional:            true,
+						Validators: []validator.Object{
+							objectvalidator.ExactlyOneOf(path.MatchRelative().AtParent().AtName("hms_hdfs")),
+						},
 						Attributes: map[string]schema.Attribute{
 							"s3_bucket": schema.StringAttribute{
 								MarkdownDescription: "Name of the S3 bucket where Iceberg data files will be stored.",
@@ -201,6 +213,30 @@ func (r *OfflineStoreConnectionResource) Schema(ctx context.Context, req resourc
 							"glue_database_name": schema.StringAttribute{
 								MarkdownDescription: "Name of the AWS Glue database to use as the Iceberg catalog.",
 								Required:            true,
+							},
+						},
+					},
+					"hms_hdfs": schema.SingleNestedAttribute{
+						MarkdownDescription: "Iceberg configuration with a Hive Metastore catalog and HDFS storage. " +
+							"The Kerberos keytab and HDFS client configuration come from the environment, not from this connection.",
+						Optional: true,
+						Attributes: map[string]schema.Attribute{
+							"hms_uri": schema.StringAttribute{
+								MarkdownDescription: "Hive Metastore endpoint as `host:port`, without `thrift://`.",
+								Required:            true,
+							},
+							"warehouse_uri": schema.StringAttribute{
+								MarkdownDescription: "Absolute `hdfs://` URI of the warehouse directory.",
+								Required:            true,
+							},
+							"namespace": schema.StringAttribute{
+								MarkdownDescription: "Hive Metastore namespace (database) that holds the offline store tables.",
+								Required:            true,
+							},
+							"kerberos_service_principal": schema.StringAttribute{
+								MarkdownDescription: "Kerberos principal of the Hive Metastore, as `service/hostname@REALM`. " +
+									"`_HOST` stands for the host in `hms_uri`. If not set, Chalk connects without Kerberos.",
+								Optional: true,
 							},
 						},
 					},
@@ -339,11 +375,23 @@ func (r *OfflineStoreConnectionResource) Read(ctx context.Context, req resource.
 				data.Iceberg = nil
 			}
 		case *serverv1.OfflineStoreConnectionConfigStored_Iceberg:
-			if cfg.Iceberg != nil && cfg.Iceberg.GetGlueS3() != nil {
+			switch catalog := cfg.Iceberg.GetCatalog().(type) {
+			case *serverv1.IcebergOfflineStoreConnectionConfig_GlueS3:
 				data.Iceberg = &IcebergConnectionModel{
 					GlueS3: &IcebergGlueS3Model{
-						S3Bucket:         types.StringValue(cfg.Iceberg.GetGlueS3().S3Bucket),
-						GlueDatabaseName: types.StringValue(cfg.Iceberg.GetGlueS3().GlueDatabaseName),
+						S3Bucket:         types.StringValue(catalog.GlueS3.GetS3Bucket()),
+						GlueDatabaseName: types.StringValue(catalog.GlueS3.GetGlueDatabaseName()),
+					},
+				}
+				data.Snowflake = nil
+				data.BigQuery = nil
+			case *serverv1.IcebergOfflineStoreConnectionConfig_HmsHdfs:
+				data.Iceberg = &IcebergConnectionModel{
+					HmsHdfs: &IcebergHmsHdfsModel{
+						HmsUri:                   types.StringValue(catalog.HmsHdfs.GetHmsUri()),
+						WarehouseUri:             types.StringValue(catalog.HmsHdfs.GetWarehouseUri()),
+						Namespace:                types.StringValue(catalog.HmsHdfs.GetNamespace()),
+						KerberosServicePrincipal: optionalStringValue(catalog.HmsHdfs.GetKerberosServicePrincipal()),
 					},
 				}
 				data.Snowflake = nil
@@ -528,6 +576,25 @@ func modelToConfigInput(data *OfflineStoreConnectionResourceModel) (*serverv1.Of
 							GlueDatabaseName: data.Iceberg.GlueS3.GlueDatabaseName.ValueString(),
 						},
 					},
+				},
+			},
+		}, nil
+	}
+
+	if data.Iceberg != nil && data.Iceberg.HmsHdfs != nil {
+		hms := data.Iceberg.HmsHdfs
+		catalog := &serverv1.IcebergHmsHdfsCatalogConfig{
+			HmsUri:       hms.HmsUri.ValueString(),
+			WarehouseUri: hms.WarehouseUri.ValueString(),
+			Namespace:    hms.Namespace.ValueString(),
+		}
+		if v := hms.KerberosServicePrincipal.ValueString(); v != "" {
+			catalog.KerberosServicePrincipal = &v
+		}
+		return &serverv1.OfflineStoreConnectionConfigInput{
+			Config: &serverv1.OfflineStoreConnectionConfigInput_Iceberg{
+				Iceberg: &serverv1.IcebergOfflineStoreConnectionConfig{
+					Catalog: &serverv1.IcebergOfflineStoreConnectionConfig_HmsHdfs{HmsHdfs: catalog},
 				},
 			},
 		}, nil
