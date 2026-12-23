@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* Add Kerberos support to `chalk_unmanaged_cluster_background_persistence`: a `kerberos` block (keytab and `krb5.conf` secrets, or `realm` and `kdc_master`), plus `kafka.kerberos_principal` and `kafka.kerberos_service_name` for Kafka with `sasl_mechanism = "GSSAPI"`. Requires a Chalk API server that supports Kerberos for background persistence. Kerberos settings made outside Terraform now show up in the plan; previously, any update silently removed them.
+* `kafka.offline_store_bus_upload_topic_id` and `kafka.offline_store_bus_streaming_write_topic_id` on `chalk_unmanaged_cluster_background_persistence` are now optional.
+* Fix `chalk_unmanaged_cluster_background_persistence` failing with an unknown value after apply when the server returns no Kafka SASL secret.
 * Add `iceberg.hms_hdfs` to `chalk_offline_store_connection` for Iceberg offline stores with a Hive Metastore catalog and HDFS storage, with optional Kerberos. Exactly one of `glue_s3` or `hms_hdfs` must be set. Requires a Chalk API server that supports Hive Metastore offline stores.
 * Update `chalk-go` and its generated protobuf module to `v1.3.40`.
 
