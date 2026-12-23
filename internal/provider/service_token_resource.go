@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"connectrpc.com/connect"
 	authv1 "github.com/chalk-ai/chalk-go/gen/chalk/auth/v1"
@@ -31,6 +32,7 @@ type ServiceTokenResource struct {
 
 type ServiceTokenResourceModel struct {
 	Id                     types.String `tfsdk:"id"`
+	EnvironmentId          types.String `tfsdk:"environment_id"`
 	Name                   types.String `tfsdk:"name"`
 	ClientId               types.String `tfsdk:"client_id"`
 	ClientSecret           types.String `tfsdk:"client_secret"`
@@ -56,6 +58,18 @@ func (r *ServiceTokenResource) Schema(ctx context.Context, req resource.SchemaRe
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
+			"environment_id": schema.StringAttribute{
+				MarkdownDescription: "ID of the environment the token belongs to. If not set, the token is created in the environment " +
+					"of the provider's own credentials. Set this when those credentials are team-scoped. Changing it creates a new token.",
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+					// State from earlier provider versions has no environment_id, so an unset value can
+					// still be unknown here. That must not replace the token.
+					stringplanmodifier.RequiresReplaceIfConfigured(),
+				},
+			},
 			"name": schema.StringAttribute{
 				MarkdownDescription: "Service token name",
 				Required:            true,
@@ -76,7 +90,7 @@ func (r *ServiceTokenResource) Schema(ctx context.Context, req resource.SchemaRe
 				},
 			},
 			"permissions": schema.ListAttribute{
-				MarkdownDescription: "List of permissions for the service token",
+				MarkdownDescription: "List of permissions for the service token. The provider's own credentials must hold every permission listed here.",
 				Optional:            true,
 				ElementType:         types.StringType,
 			},
@@ -126,9 +140,7 @@ func (r *ServiceTokenResource) Create(ctx context.Context, req resource.CreateRe
 		return
 	}
 
-	// Create auth client first
-	// Create team client
-	tc := r.client.NewTeamClient(ctx)
+	tc := r.client.NewTeamClient(ctx, data.EnvironmentId.ValueString())
 
 	createReq := &serverv1.CreateServiceTokenRequest{
 		Name: data.Name.ValueString(),
@@ -229,6 +241,9 @@ func (r *ServiceTokenResource) Create(ctx context.Context, req resource.CreateRe
 	data.Id = types.StringValue(tokenResp.Msg.Agent.Id)
 	data.ClientId = types.StringValue(tokenResp.Msg.Agent.ClientId)
 	data.ClientSecret = types.StringValue(tokenResp.Msg.ClientSecret)
+	if data.EnvironmentId.IsUnknown() {
+		data.EnvironmentId = optionalStringValue(tokenResp.Msg.Agent.Environment)
+	}
 
 	tflog.Trace(ctx, "created a chalk_service_token resource")
 
@@ -244,9 +259,7 @@ func (r *ServiceTokenResource) Read(ctx context.Context, req resource.ReadReques
 		return
 	}
 
-	// Create auth client first
-	// Create team client
-	tc := r.client.NewTeamClient(ctx)
+	tc := r.client.NewTeamClient(ctx, data.EnvironmentId.ValueString())
 
 	listResp, err := tc.ListServiceTokens(ctx, connect.NewRequest(&serverv1.ListServiceTokensRequest{}))
 	if err != nil {
@@ -275,7 +288,11 @@ func (r *ServiceTokenResource) Read(ctx context.Context, req resource.ReadReques
 	}
 
 	// Update the model with the fetched data
+	data.Id = types.StringValue(foundToken.Id)
 	data.Name = types.StringValue(foundToken.Name)
+	if foundToken.EnvironmentId != "" {
+		data.EnvironmentId = types.StringValue(foundToken.EnvironmentId)
+	}
 
 	// Update permissions
 	if len(foundToken.Permissions) > 0 {
@@ -327,9 +344,7 @@ func (r *ServiceTokenResource) Update(ctx context.Context, req resource.UpdateRe
 		return
 	}
 
-	// Create auth client first
-	// Create team client
-	tc := r.client.NewTeamClient(ctx)
+	tc := r.client.NewTeamClient(ctx, data.EnvironmentId.ValueString())
 
 	updateReq := &serverv1.UpdateServiceTokenRequest{
 		ClientId: data.ClientId.ValueString(),
@@ -421,6 +436,11 @@ func (r *ServiceTokenResource) Update(ctx context.Context, req resource.UpdateRe
 		return
 	}
 
+	if data.EnvironmentId.IsUnknown() {
+		// Not in state yet; the next refresh reads it from the server.
+		data.EnvironmentId = types.StringNull()
+	}
+
 	tflog.Trace(ctx, "updated a chalk_service_token resource")
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -435,9 +455,7 @@ func (r *ServiceTokenResource) Delete(ctx context.Context, req resource.DeleteRe
 		return
 	}
 
-	// Create auth client first
-	// Create team client
-	tc := r.client.NewTeamClient(ctx)
+	tc := r.client.NewTeamClient(ctx, data.EnvironmentId.ValueString())
 
 	deleteReq := &serverv1.DeleteServiceTokenRequest{
 		Id: data.Id.ValueString(),
@@ -456,5 +474,19 @@ func (r *ServiceTokenResource) Delete(ctx context.Context, req resource.DeleteRe
 }
 
 func (r *ServiceTokenResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	resource.ImportStatePassthroughID(ctx, path.Root("client_id"), req, resp)
+	// `<client_id>` uses the environment of the provider's credentials; `<environment_id>/<client_id>`
+	// names it explicitly.
+	clientID := req.ID
+	if environmentID, rest, ok := strings.Cut(req.ID, "/"); ok {
+		if environmentID == "" || rest == "" {
+			resp.Diagnostics.AddError(
+				"Invalid Import ID",
+				fmt.Sprintf("Expected import ID in the format 'client_id' or 'environment_id/client_id', got: %q", req.ID),
+			)
+			return
+		}
+		clientID = rest
+		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("environment_id"), environmentID)...)
+	}
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("client_id"), clientID)...)
 }

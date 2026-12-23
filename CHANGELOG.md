@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* Add optional `environment_id` to `chalk_service_token`, so team-scoped provider credentials can create a token for a specific environment. Existing tokens are unaffected: the environment is read from the server on the next refresh, and setting `environment_id` to that value plans no change. Setting a different value creates a new token.
+* `chalk_service_token` can be imported with `<environment_id>/<client_id>`, as well as `<client_id>`.
+
 ## 1.6.0
 
 * Add optional `aggregator_scaling` (`replicas`, `max_replicas`), `customer_aggregator` (`request`, `replicas`, `max_replicas`) and `vector_statsd` (`listen_on_standard_udp_port`) to `chalk_telemetry`, so aggregator autoscaling, customer aggregator sizing and the StatsD standard-port listener can be managed in Terraform instead of the Chalk UI. Like `victoria_metrics`, only explicitly configured fields are managed: omitting a field leaves the live value unchanged, and removing a block relinquishes ownership without clearing it.
