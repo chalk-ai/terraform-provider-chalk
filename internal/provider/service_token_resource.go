@@ -65,9 +65,15 @@ func (r *ServiceTokenResource) Schema(ctx context.Context, req resource.SchemaRe
 				Computed: true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
-					// State from earlier provider versions has no environment_id, so an unset value can
-					// still be unknown here. That must not replace the token.
-					stringplanmodifier.RequiresReplaceIfConfigured(),
+					// State from earlier provider versions has no environment_id. Setting it for the first
+					// time must not replace the token, which would revoke it.
+					stringplanmodifier.RequiresReplaceIf(
+						func(_ context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
+							resp.RequiresReplace = !req.ConfigValue.IsNull() && !req.StateValue.IsNull()
+						},
+						"Changing the environment creates a new token.",
+						"Changing the environment creates a new token.",
+					),
 				},
 			},
 			"name": schema.StringAttribute{

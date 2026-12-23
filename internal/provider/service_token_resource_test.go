@@ -17,6 +17,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/stretchr/testify/assert"
+	"google.golang.org/protobuf/proto"
 )
 
 const (
@@ -32,8 +33,11 @@ type serviceTokenTestServer struct {
 
 	mu      sync.Mutex
 	created int
-	deleted []string
-	tokens  map[string]*authv1.DisplayServiceTokenAgent
+	// hideEnvironment omits the environment from responses, which leaves environment_id null in
+	// state, as in state written by earlier provider versions.
+	hideEnvironment bool
+	deleted         []string
+	tokens          map[string]*authv1.DisplayServiceTokenAgent
 }
 
 func newServiceTokenTestServer(t *testing.T) *serviceTokenTestServer {
@@ -71,8 +75,12 @@ func newServiceTokenTestServer(t *testing.T) *serviceTokenTestServer {
 				Id: id, ClientId: clientID, Name: req.Msg.Name,
 				EnvironmentId: env(req.Header()), Permissions: display(req.Msg.Permissions),
 			}
+			environment := env(req.Header())
+			if s.hideEnvironment {
+				environment = ""
+			}
 			return connect.NewResponse(&serverv1.CreateServiceTokenResponse{
-				Agent:        &authv1.ServiceTokenAgent{Id: id, ClientId: clientID, Environment: env(req.Header())},
+				Agent:        &authv1.ServiceTokenAgent{Id: id, ClientId: clientID, Environment: environment},
 				ClientSecret: "secret-" + clientID,
 			}), nil
 		},
@@ -85,6 +93,10 @@ func newServiceTokenTestServer(t *testing.T) *serviceTokenTestServer {
 			resp := &serverv1.ListServiceTokensResponse{}
 			for _, token := range s.tokens {
 				if token.EnvironmentId == env(req.Header()) {
+					token = proto.Clone(token).(*authv1.DisplayServiceTokenAgent)
+					if s.hideEnvironment {
+						token.EnvironmentId = ""
+					}
 					resp.Agents = append(resp.Agents, token)
 				}
 			}
@@ -207,6 +219,32 @@ func TestServiceTokenDefaultEnvironment(t *testing.T) {
 			{
 				Config:           serviceTokenConfig(server.URL, "deploy", fmt.Sprintf("environment_id = %q", testCredentialsEnv)),
 				ConfigPlanChecks: expectServiceTokenAction(plancheck.ResourceActionNoop),
+			},
+		},
+	})
+}
+
+// TestServiceTokenAddEnvironmentToOldState verifies that adding environment_id to a token whose state
+// doesn't record one keeps the token. Replacing it would revoke a token in use.
+func TestServiceTokenAddEnvironmentToOldState(t *testing.T) {
+	t.Parallel()
+	server := newServiceTokenTestServer(t)
+	server.hideEnvironment = true
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: serviceTokenConfig(server.URL, "deploy", ""),
+				Check:  resource.TestCheckNoResourceAttr(testServiceTokenResource, "environment_id"),
+			},
+			{
+				Config:           serviceTokenConfig(server.URL, "deploy", fmt.Sprintf("environment_id = %q", testCredentialsEnv)),
+				ConfigPlanChecks: expectServiceTokenAction(plancheck.ResourceActionUpdate),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(testServiceTokenResource, "client_id", "client-1"),
+					resource.TestCheckResourceAttr(testServiceTokenResource, "client_secret", "secret-client-1"),
+				),
 			},
 		},
 	})
