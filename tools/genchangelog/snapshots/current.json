@@ -1,5 +1,5 @@
 {
-  "version": "v1.6.0",
+  "version": "v1.7.0",
   "resources": {
     "chalk_aws_cloud_credentials": {
       "attributes": {
@@ -1519,14 +1519,31 @@
           "type": "object"
         },
         "iceberg.glue_s3": {
-          "type": "object",
-          "required": true
+          "type": "object"
         },
         "iceberg.glue_s3.glue_database_name": {
           "type": "string",
           "required": true
         },
         "iceberg.glue_s3.s3_bucket": {
+          "type": "string",
+          "required": true
+        },
+        "iceberg.hms_hdfs": {
+          "type": "object"
+        },
+        "iceberg.hms_hdfs.hms_uri": {
+          "type": "string",
+          "required": true
+        },
+        "iceberg.hms_hdfs.kerberos_service_principal": {
+          "type": "string"
+        },
+        "iceberg.hms_hdfs.namespace": {
+          "type": "string",
+          "required": true
+        },
+        "iceberg.hms_hdfs.warehouse_uri": {
           "type": "string",
           "required": true
         },
@@ -1872,6 +1889,9 @@
           "type": "map(string)"
         },
         "default_permission": {
+          "type": "string"
+        },
+        "environment_id": {
           "type": "string"
         },
         "feature_tag_to_permission": {
@@ -2247,17 +2267,21 @@
           "type": "string",
           "required": true
         },
+        "kafka.kerberos_principal": {
+          "type": "string"
+        },
+        "kafka.kerberos_service_name": {
+          "type": "string"
+        },
         "kafka.metrics_bus_topic_id": {
           "type": "string",
           "required": true
         },
         "kafka.offline_store_bus_streaming_write_topic_id": {
-          "type": "string",
-          "required": true
+          "type": "string"
         },
         "kafka.offline_store_bus_upload_topic_id": {
-          "type": "string",
-          "required": true
+          "type": "string"
         },
         "kafka.result_bus_topic_id": {
           "type": "string",
@@ -2271,6 +2295,36 @@
         },
         "kafka.security_protocol": {
           "type": "string"
+        },
+        "kerberos": {
+          "type": "object"
+        },
+        "kerberos.conf_secret_name": {
+          "type": "string"
+        },
+        "kerberos.kdc_conf_secret_name": {
+          "type": "string"
+        },
+        "kerberos.kdc_master": {
+          "type": "string"
+        },
+        "kerberos.keytab_secret_name": {
+          "type": "string",
+          "required": true
+        },
+        "kerberos.realm": {
+          "type": "string"
+        },
+        "kerberos.service_principals": {
+          "type": "list(object)"
+        },
+        "kerberos.service_principals.host": {
+          "type": "string",
+          "required": true
+        },
+        "kerberos.service_principals.service_principal": {
+          "type": "string",
+          "required": true
         },
         "kube_cluster_id": {
           "type": "string",

@@ -1,0 +1,148 @@
+{
+  "version": "v1.7.0",
+  "changes": [
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_offline_store_connection",
+      "attribute": "iceberg.glue_s3",
+      "kind": "attribute_required",
+      "before": "required",
+      "after": "not required"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_offline_store_connection",
+      "attribute": "iceberg.hms_hdfs",
+      "kind": "attribute_added",
+      "after": "object"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_offline_store_connection",
+      "attribute": "iceberg.hms_hdfs.hms_uri",
+      "kind": "attribute_added",
+      "after": "string"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_offline_store_connection",
+      "attribute": "iceberg.hms_hdfs.kerberos_service_principal",
+      "kind": "attribute_added",
+      "after": "string"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_offline_store_connection",
+      "attribute": "iceberg.hms_hdfs.namespace",
+      "kind": "attribute_added",
+      "after": "string"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_offline_store_connection",
+      "attribute": "iceberg.hms_hdfs.warehouse_uri",
+      "kind": "attribute_added",
+      "after": "string"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_service_token",
+      "attribute": "environment_id",
+      "kind": "attribute_added",
+      "after": "string"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_unmanaged_cluster_background_persistence",
+      "attribute": "kafka.kerberos_principal",
+      "kind": "attribute_added",
+      "after": "string"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_unmanaged_cluster_background_persistence",
+      "attribute": "kafka.kerberos_service_name",
+      "kind": "attribute_added",
+      "after": "string"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_unmanaged_cluster_background_persistence",
+      "attribute": "kafka.offline_store_bus_streaming_write_topic_id",
+      "kind": "attribute_required",
+      "before": "required",
+      "after": "not required"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_unmanaged_cluster_background_persistence",
+      "attribute": "kafka.offline_store_bus_upload_topic_id",
+      "kind": "attribute_required",
+      "before": "required",
+      "after": "not required"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_unmanaged_cluster_background_persistence",
+      "attribute": "kerberos",
+      "kind": "attribute_added",
+      "after": "object"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_unmanaged_cluster_background_persistence",
+      "attribute": "kerberos.conf_secret_name",
+      "kind": "attribute_added",
+      "after": "string"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_unmanaged_cluster_background_persistence",
+      "attribute": "kerberos.kdc_conf_secret_name",
+      "kind": "attribute_added",
+      "after": "string"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_unmanaged_cluster_background_persistence",
+      "attribute": "kerberos.kdc_master",
+      "kind": "attribute_added",
+      "after": "string"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_unmanaged_cluster_background_persistence",
+      "attribute": "kerberos.keytab_secret_name",
+      "kind": "attribute_added",
+      "after": "string"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_unmanaged_cluster_background_persistence",
+      "attribute": "kerberos.realm",
+      "kind": "attribute_added",
+      "after": "string"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_unmanaged_cluster_background_persistence",
+      "attribute": "kerberos.service_principals",
+      "kind": "attribute_added",
+      "after": "list(object)"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_unmanaged_cluster_background_persistence",
+      "attribute": "kerberos.service_principals.host",
+      "kind": "attribute_added",
+      "after": "string"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_unmanaged_cluster_background_persistence",
+      "attribute": "kerberos.service_principals.service_principal",
+      "kind": "attribute_added",
+      "after": "string"
+    }
+  ]
+}
