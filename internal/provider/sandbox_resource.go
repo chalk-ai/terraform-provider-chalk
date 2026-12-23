@@ -640,6 +640,7 @@ func (r *SandboxResource) deleteSandbox(ctx context.Context, environmentID, id s
 }
 
 func (r *SandboxResource) suspendSandbox(ctx context.Context, sbClient sandboxv2connect.SandboxServiceClient, id string) error {
+	//lint:ignore SA1019 Keep the existing suspend call; moving off it is a separate change.
 	_, err := sbClient.SuspendSandbox(ctx, connect.NewRequest(&sandboxv2.SuspendSandboxRequest{Id: id}))
 	return err
 }

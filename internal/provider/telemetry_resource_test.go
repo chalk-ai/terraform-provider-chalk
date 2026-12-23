@@ -96,6 +96,7 @@ resource "chalk_telemetry" "test" {
 						assert.Equal(t, "test-cluster-id", req.ClusterId)
 						require.NotNil(t, req.Spec)
 						require.NotNil(t, req.Spec.ClickHouse)
+						//lint:ignore SA1019 The version attribute is still sent to the server.
 						assert.Equal(t, "23.8", req.Spec.ClickHouse.ClickHouseVersion)
 						require.NotNil(t, req.Spec.Otel)
 						assert.Equal(t, "0.88.0", req.Spec.Otel.OtelCollectorVersion)
@@ -393,6 +394,7 @@ resource "chalk_telemetry" "test" {
 						assert.Equal(t, []string{"click_house"}, req.UpdateMask.Paths,
 							"Expected only 'click_house' in field mask")
 						require.NotNil(t, req.Spec.ClickHouse)
+						//lint:ignore SA1019 The version attribute is still sent to the server.
 						assert.Equal(t, "24.1", req.Spec.ClickHouse.ClickHouseVersion)
 
 						return nil

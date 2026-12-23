@@ -9,6 +9,24 @@ description: |-
 
 For migration guidance and non-schema changes, see the [project changelog](https://github.com/chalk-ai/terraform-provider-chalk/blob/main/CHANGELOG.md).
 
+## Unreleased
+
+### Resources
+
+- Added attribute `chalk_unmanaged_cluster_background_persistence.kafka.kerberos_principal` (`string`).
+- Added attribute `chalk_unmanaged_cluster_background_persistence.kafka.kerberos_service_name` (`string`).
+- Changed attribute `chalk_unmanaged_cluster_background_persistence.kafka.offline_store_bus_streaming_write_topic_id` from required to not required.
+- Changed attribute `chalk_unmanaged_cluster_background_persistence.kafka.offline_store_bus_upload_topic_id` from required to not required.
+- Added attribute `chalk_unmanaged_cluster_background_persistence.kerberos` (`object`).
+- Added attribute `chalk_unmanaged_cluster_background_persistence.kerberos.conf_secret_name` (`string`).
+- Added attribute `chalk_unmanaged_cluster_background_persistence.kerberos.kdc_conf_secret_name` (`string`).
+- Added attribute `chalk_unmanaged_cluster_background_persistence.kerberos.kdc_master` (`string`).
+- Added attribute `chalk_unmanaged_cluster_background_persistence.kerberos.keytab_secret_name` (`string`).
+- Added attribute `chalk_unmanaged_cluster_background_persistence.kerberos.realm` (`string`).
+- Added attribute `chalk_unmanaged_cluster_background_persistence.kerberos.service_principals` (`list(object)`).
+- Added attribute `chalk_unmanaged_cluster_background_persistence.kerberos.service_principals.host` (`string`).
+- Added attribute `chalk_unmanaged_cluster_background_persistence.kerberos.service_principals.service_principal` (`string`).
+
 ## v1.6.0
 
 ### Resources

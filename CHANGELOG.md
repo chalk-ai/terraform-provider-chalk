@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+* Add Kerberos support to `chalk_unmanaged_cluster_background_persistence`: a `kerberos` block (keytab and `krb5.conf` secrets, or `realm` and `kdc_master`), plus `kafka.kerberos_principal` and `kafka.kerberos_service_name` for Kafka with `sasl_mechanism = "GSSAPI"`. Requires a Chalk API server that supports Kerberos for background persistence. Kerberos settings made outside Terraform now show up in the plan; previously, any update silently removed them.
+* `kafka.offline_store_bus_upload_topic_id` and `kafka.offline_store_bus_streaming_write_topic_id` on `chalk_unmanaged_cluster_background_persistence` are now optional.
+* Fix `chalk_unmanaged_cluster_background_persistence` failing with an unknown value after apply when the server returns no Kafka SASL secret.
+* Update `chalk-go` and its generated protobuf module to `v1.3.40`.
+
 ## 1.6.0
 
 * Add optional `aggregator_scaling` (`replicas`, `max_replicas`), `customer_aggregator` (`request`, `replicas`, `max_replicas`) and `vector_statsd` (`listen_on_standard_udp_port`) to `chalk_telemetry`, so aggregator autoscaling, customer aggregator sizing and the StatsD standard-port listener can be managed in Terraform instead of the Chalk UI. Like `victoria_metrics`, only explicitly configured fields are managed: omitting a field leaves the live value unchanged, and removing a block relinquishes ownership without clearing it.
