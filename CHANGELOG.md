@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Add optional `request_certificate_common_name` to `chalk_cluster_gateway`, for private certificate authorities that reject certificate requests without a common name. Requires a Chalk API server that supports it.
+
 ## 1.7.0
 
 * Add optional `environment_id` to `chalk_service_token`, so team-scoped provider credentials can create a token for a specific environment. Existing tokens are unaffected: the environment is read from the server on the next refresh, and setting `environment_id` to that value plans no change. Setting a different value creates a new token.

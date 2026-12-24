@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 	"testing"
@@ -386,4 +387,46 @@ func TestClusterGatewayMachineSizeValidation(t *testing.T) {
 			}}})
 		})
 	}
+}
+
+func TestClusterGatewayRequestCertificateCommonName(t *testing.T) {
+	t.Parallel()
+	server := setupMockBuilderServerGateway(t)
+	config := func(setting string) string {
+		return providerConfig(server.URL) + fmt.Sprintf(`
+resource "chalk_cluster_gateway" "test" {
+  kube_cluster_id = "test-kube-cluster"
+  dns_hostname    = "gateway.example.com"
+  %s
+}
+`, setting)
+	}
+	sent := func(want bool, requests int) resource.TestCheckFunc {
+		return func(*terraform.State) error {
+			captured := server.GetCapturedRequests("CreateClusterGateway")
+			require.Len(t, captured, requests)
+			req := captured[requests-1].(*serverv1.CreateClusterGatewayRequest)
+			assert.Equal(t, want, req.Specs.GetConfig().GetEnvoy().GetRequestCertificateCommonName())
+			return nil
+		}
+	}
+	const attribute = "request_certificate_common_name"
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{Config: config(""), Check: resource.ComposeAggregateTestCheckFunc(sent(false, 1),
+				resource.TestCheckNoResourceAttr("chalk_cluster_gateway.test", attribute))},
+			{Config: config(attribute + " = true"), Check: resource.ComposeAggregateTestCheckFunc(sent(true, 2),
+				resource.TestCheckResourceAttr("chalk_cluster_gateway.test", attribute, "true"))},
+			{Config: config(attribute + " = true"), PlanOnly: true},
+			{ResourceName: "chalk_cluster_gateway.test", ImportState: true, ImportStateVerify: true},
+			// Set on the server but missing from the configuration: the plan must show it.
+			{Config: config(""), PlanOnly: true, ExpectNonEmptyPlan: true},
+			{Config: config(attribute + " = false"), Check: resource.ComposeAggregateTestCheckFunc(sent(false, 3),
+				resource.TestCheckResourceAttr("chalk_cluster_gateway.test", attribute, "false"))},
+			{Config: config(attribute + " = false"), PlanOnly: true},
+			{Config: config(""), Check: resource.ComposeAggregateTestCheckFunc(sent(false, 4),
+				resource.TestCheckNoResourceAttr("chalk_cluster_gateway.test", attribute))},
+		},
+	})
 }
