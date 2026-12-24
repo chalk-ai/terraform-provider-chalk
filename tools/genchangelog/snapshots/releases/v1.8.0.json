@@ -1,0 +1,180 @@
+{
+  "version": "v1.8.0",
+  "changes": [
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_cluster_gateway",
+      "attribute": "request_certificate_common_name",
+      "kind": "attribute_added",
+      "after": "bool"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "ai_trace_export",
+      "kind": "attribute_added",
+      "after": "object"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "ai_trace_export.disabled",
+      "kind": "attribute_added",
+      "after": "bool"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "chalk_datadog_export",
+      "kind": "attribute_added",
+      "after": "object"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "chalk_datadog_export.logs",
+      "kind": "attribute_added",
+      "after": "bool"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "chalk_datadog_export.metrics",
+      "kind": "attribute_added",
+      "after": "bool"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "chalk_datadog_export.traces",
+      "kind": "attribute_added",
+      "after": "bool"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "clickhouse_deployment_spec.serve_over_http",
+      "kind": "attribute_added",
+      "after": "bool"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "dns_name_override",
+      "kind": "attribute_added",
+      "after": "string"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "gpu_telemetry",
+      "kind": "attribute_added",
+      "after": "object"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "gpu_telemetry.enabled",
+      "kind": "attribute_added",
+      "after": "bool"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "ingest_metrics",
+      "kind": "attribute_added",
+      "after": "object"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "ingest_metrics.enabled",
+      "kind": "attribute_added",
+      "after": "bool"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "vector_statsd.uds",
+      "kind": "attribute_added",
+      "after": "object"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "vector_statsd.uds.enabled",
+      "kind": "attribute_added",
+      "after": "bool"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "victoria_metrics.datadog_export",
+      "kind": "attribute_added",
+      "after": "object"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "victoria_metrics.datadog_export.enabled",
+      "kind": "attribute_added",
+      "after": "bool"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "victoria_metrics.limit",
+      "kind": "attribute_added",
+      "after": "object"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "victoria_metrics.limit.cpu",
+      "kind": "attribute_added",
+      "after": "string"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "victoria_metrics.limit.memory",
+      "kind": "attribute_added",
+      "after": "string"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "victoria_metrics.retention_period",
+      "kind": "attribute_added",
+      "after": "string"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "victoria_metrics.storage_class",
+      "kind": "attribute_added",
+      "after": "string"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "victoria_metrics.storage_limit",
+      "kind": "attribute_added",
+      "after": "object"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "victoria_metrics.storage_limit.cpu",
+      "kind": "attribute_added",
+      "after": "string"
+    },
+    {
+      "entity_kind": "resource",
+      "entity": "chalk_telemetry",
+      "attribute": "victoria_metrics.storage_limit.memory",
+      "kind": "attribute_added",
+      "after": "string"
+    }
+  ]
+}
