@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Add optional `request_certificate_common_name` to `chalk_cluster_gateway`, for private certificate authorities that reject certificate requests without a common name. Requires a Chalk API server that supports it.
+* Update `chalk-go` and its generated protobuf module to `v1.3.41`.
 * Add the settings a self-hosted cluster needs to `chalk_telemetry`, so a telemetry deployment no longer has to be created with the CLI. Like `victoria_metrics`, only explicitly configured fields are managed: omitting one leaves the live value unchanged.
   * `dns_name_override` and `clickhouse_deployment_spec.serve_over_http`, to reach ClickHouse at an in-cluster address instead of through the cluster gateway.
   * `victoria_metrics`: `retention_period`, `storage_class`, `limit`, `storage_limit` and `datadog_export`.

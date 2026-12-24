@@ -74,6 +74,7 @@ type ClusterGatewayResourceModel struct {
 	MachineSize                        types.String               `tfsdk:"machine_size"`
 	Nodepool                           types.String               `tfsdk:"nodepool"`
 	AllowCollocationWithChalkWorkloads types.Bool                 `tfsdk:"allow_collocation_with_chalk_workloads"`
+	RequestCertificateCommonName       types.Bool                 `tfsdk:"request_certificate_common_name"`
 	TrafficZonalAffinity               types.String               `tfsdk:"traffic_zonal_affinity"`
 
 	// Optional fields
@@ -260,6 +261,10 @@ func (r *ClusterGatewayResource) Schema(ctx context.Context, req resource.Schema
 			},
 			"allow_collocation_with_chalk_workloads": schema.BoolAttribute{
 				MarkdownDescription: "Allow collocation with Chalk workloads",
+				Optional:            true,
+			},
+			"request_certificate_common_name": schema.BoolAttribute{
+				MarkdownDescription: "Request a common name, `*.<dns_hostname>`, on the certificates cert-manager issues for the gateway. Some private certificate authorities reject requests without one. Names longer than 64 characters are not requested. Changing this reissues the certificates.",
 				Optional:            true,
 			},
 			"traffic_zonal_affinity": schema.StringAttribute{
@@ -465,6 +470,14 @@ func (r *ClusterGatewayResource) updateModelFromSpecs(ctx context.Context, data 
 			data.AllowCollocationWithChalkWorkloads = types.BoolNull()
 		}
 
+		// The API can't tell false from unset, so keep a configured false. A true set
+		// outside Terraform shows in the plan, because the next update would clear it.
+		if envoyConfig.RequestCertificateCommonName {
+			data.RequestCertificateCommonName = types.BoolValue(true)
+		} else if data.RequestCertificateCommonName.ValueBool() {
+			data.RequestCertificateCommonName = types.BoolValue(false)
+		}
+
 		// The API defaults omitted affinity to CROSS_ZONE on creation. Keep null
 		// configuration/state null; explicitly configured values still detect drift.
 		if !data.TrafficZonalAffinity.IsNull() {
@@ -581,6 +594,7 @@ func (r *ClusterGatewayResource) Create(ctx context.Context, req resource.Create
 	if !data.AllowCollocationWithChalkWorkloads.IsNull() && data.AllowCollocationWithChalkWorkloads.ValueBool() {
 		envoyConfig.AllowColocationWithChalkWorkloads = true
 	}
+	envoyConfig.RequestCertificateCommonName = data.RequestCertificateCommonName.ValueBool()
 	if !data.TrafficZonalAffinity.IsNull() {
 		envoyConfig.TrafficZonalAffinity = serverv1.TrafficZonalAffinity(
 			serverv1.TrafficZonalAffinity_value["TRAFFIC_ZONAL_AFFINITY_"+data.TrafficZonalAffinity.ValueString()],
@@ -780,6 +794,7 @@ func (r *ClusterGatewayResource) Update(ctx context.Context, req resource.Update
 	if !data.AllowCollocationWithChalkWorkloads.IsNull() && data.AllowCollocationWithChalkWorkloads.ValueBool() {
 		envoyConfig.AllowColocationWithChalkWorkloads = true
 	}
+	envoyConfig.RequestCertificateCommonName = data.RequestCertificateCommonName.ValueBool()
 	if !data.TrafficZonalAffinity.IsNull() {
 		envoyConfig.TrafficZonalAffinity = serverv1.TrafficZonalAffinity(
 			serverv1.TrafficZonalAffinity_value["TRAFFIC_ZONAL_AFFINITY_"+data.TrafficZonalAffinity.ValueString()],

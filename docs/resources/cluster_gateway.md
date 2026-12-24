@@ -39,6 +39,7 @@ Chalk cluster gateway resource
 - `namespace` (String) Kubernetes namespace for the gateway
 - `nodepool` (String) Nodepool for the gateway
 - `replicas` (Number) Number of replicas for Envoy gateway
+- `request_certificate_common_name` (Boolean) Request a common name, `*.<dns_hostname>`, on the certificates cert-manager issues for the gateway. Some private certificate authorities reject requests without one. Names longer than 64 characters are not requested. Changing this reissues the certificates.
 - `routing` (String) Routing type for the gateway (e.g., 'PUBLIC', 'PRIVATE', 'PRIVATELINK')
 - `service_annotations` (Map of String) Service annotations
 - `timeout_duration` (String) Timeout duration for Envoy gateway

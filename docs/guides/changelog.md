@@ -13,6 +13,7 @@ For migration guidance and non-schema changes, see the [project changelog](https
 
 ### Resources
 
+- Added attribute `chalk_cluster_gateway.request_certificate_common_name` (`bool`).
 - Added attribute `chalk_telemetry.ai_trace_export` (`object`).
 - Added attribute `chalk_telemetry.ai_trace_export.disabled` (`bool`).
 - Added attribute `chalk_telemetry.chalk_datadog_export` (`object`).
