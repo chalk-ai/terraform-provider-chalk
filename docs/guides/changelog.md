@@ -14,6 +14,30 @@ For migration guidance and non-schema changes, see the [project changelog](https
 ### Resources
 
 - Added attribute `chalk_cluster_gateway.request_certificate_common_name` (`bool`).
+- Added attribute `chalk_telemetry.ai_trace_export` (`object`).
+- Added attribute `chalk_telemetry.ai_trace_export.disabled` (`bool`).
+- Added attribute `chalk_telemetry.chalk_datadog_export` (`object`).
+- Added attribute `chalk_telemetry.chalk_datadog_export.logs` (`bool`).
+- Added attribute `chalk_telemetry.chalk_datadog_export.metrics` (`bool`).
+- Added attribute `chalk_telemetry.chalk_datadog_export.traces` (`bool`).
+- Added attribute `chalk_telemetry.clickhouse_deployment_spec.serve_over_http` (`bool`).
+- Added attribute `chalk_telemetry.dns_name_override` (`string`).
+- Added attribute `chalk_telemetry.gpu_telemetry` (`object`).
+- Added attribute `chalk_telemetry.gpu_telemetry.enabled` (`bool`).
+- Added attribute `chalk_telemetry.ingest_metrics` (`object`).
+- Added attribute `chalk_telemetry.ingest_metrics.enabled` (`bool`).
+- Added attribute `chalk_telemetry.vector_statsd.uds` (`object`).
+- Added attribute `chalk_telemetry.vector_statsd.uds.enabled` (`bool`).
+- Added attribute `chalk_telemetry.victoria_metrics.datadog_export` (`object`).
+- Added attribute `chalk_telemetry.victoria_metrics.datadog_export.enabled` (`bool`).
+- Added attribute `chalk_telemetry.victoria_metrics.limit` (`object`).
+- Added attribute `chalk_telemetry.victoria_metrics.limit.cpu` (`string`).
+- Added attribute `chalk_telemetry.victoria_metrics.limit.memory` (`string`).
+- Added attribute `chalk_telemetry.victoria_metrics.retention_period` (`string`).
+- Added attribute `chalk_telemetry.victoria_metrics.storage_class` (`string`).
+- Added attribute `chalk_telemetry.victoria_metrics.storage_limit` (`object`).
+- Added attribute `chalk_telemetry.victoria_metrics.storage_limit.cpu` (`string`).
+- Added attribute `chalk_telemetry.victoria_metrics.storage_limit.memory` (`string`).
 
 ## v1.7.0
 
