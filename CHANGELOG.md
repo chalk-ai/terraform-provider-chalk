@@ -3,6 +3,7 @@
 ## Unreleased
 
 * Add optional `request_certificate_common_name` to `chalk_cluster_gateway`, for private certificate authorities that reject certificate requests without a common name. Requires a Chalk API server that supports it.
+* Update `chalk-go` and its generated protobuf module to `v1.3.41`.
 
 ## 1.7.0
 
