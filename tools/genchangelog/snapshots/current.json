@@ -1,5 +1,5 @@
 {
-  "version": "v1.7.0",
+  "version": "v1.8.0",
   "resources": {
     "chalk_aws_cloud_credentials": {
       "attributes": {
@@ -241,6 +241,9 @@
         },
         "replicas": {
           "type": "number"
+        },
+        "request_certificate_common_name": {
+          "type": "bool"
         },
         "routing": {
           "type": "string"
@@ -1956,6 +1959,24 @@
         "aggregator_spec.request.storage": {
           "type": "string"
         },
+        "ai_trace_export": {
+          "type": "object"
+        },
+        "ai_trace_export.disabled": {
+          "type": "bool"
+        },
+        "chalk_datadog_export": {
+          "type": "object"
+        },
+        "chalk_datadog_export.logs": {
+          "type": "bool"
+        },
+        "chalk_datadog_export.metrics": {
+          "type": "bool"
+        },
+        "chalk_datadog_export.traces": {
+          "type": "bool"
+        },
         "clickhouse_deployment_spec": {
           "type": "object"
         },
@@ -1992,6 +2013,9 @@
         "clickhouse_deployment_spec.request.storage": {
           "type": "string"
         },
+        "clickhouse_deployment_spec.serve_over_http": {
+          "type": "bool"
+        },
         "clickhouse_deployment_spec.storage": {
           "type": "object"
         },
@@ -2024,6 +2048,9 @@
           "type": "string"
         },
         "customer_aggregator.request.memory": {
+          "type": "string"
+        },
+        "dns_name_override": {
           "type": "string"
         },
         "exporters": {
@@ -2070,8 +2097,20 @@
           "type": "string",
           "required": true
         },
+        "gpu_telemetry": {
+          "type": "object"
+        },
+        "gpu_telemetry.enabled": {
+          "type": "bool"
+        },
         "id": {
           "type": "string"
+        },
+        "ingest_metrics": {
+          "type": "object"
+        },
+        "ingest_metrics.enabled": {
+          "type": "bool"
         },
         "kube_cluster_id": {
           "type": "string",
@@ -2126,14 +2165,50 @@
         "vector_statsd.listen_on_standard_udp_port": {
           "type": "bool"
         },
+        "vector_statsd.uds": {
+          "type": "object"
+        },
+        "vector_statsd.uds.enabled": {
+          "type": "bool"
+        },
         "victoria_metrics": {
           "type": "object"
         },
         "victoria_metrics.auth_replicas": {
           "type": "number"
         },
+        "victoria_metrics.datadog_export": {
+          "type": "object"
+        },
+        "victoria_metrics.datadog_export.enabled": {
+          "type": "bool"
+        },
         "victoria_metrics.insert_replicas": {
           "type": "number"
+        },
+        "victoria_metrics.limit": {
+          "type": "object"
+        },
+        "victoria_metrics.limit.cpu": {
+          "type": "string"
+        },
+        "victoria_metrics.limit.memory": {
+          "type": "string"
+        },
+        "victoria_metrics.retention_period": {
+          "type": "string"
+        },
+        "victoria_metrics.storage_class": {
+          "type": "string"
+        },
+        "victoria_metrics.storage_limit": {
+          "type": "object"
+        },
+        "victoria_metrics.storage_limit.cpu": {
+          "type": "string"
+        },
+        "victoria_metrics.storage_limit.memory": {
+          "type": "string"
         },
         "victoria_metrics.storage_replicas": {
           "type": "number"
