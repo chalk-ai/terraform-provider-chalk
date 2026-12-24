@@ -50,11 +50,12 @@ var aggregatorSpecAttrTypes = map[string]attr.Type{
 }
 
 var clickhouseDeploymentSpecAttrTypes = map[string]attr.Type{
-	"version":    types.StringType,
-	"request":    types.ObjectType{AttrTypes: kubeResourceConfigAttrTypes},
-	"limit":      types.ObjectType{AttrTypes: kubeResourceConfigAttrTypes},
-	"storage":    types.ObjectType{AttrTypes: kubePVCAttrTypes},
-	"gateway_id": types.StringType,
+	"version":         types.StringType,
+	"request":         types.ObjectType{AttrTypes: kubeResourceConfigAttrTypes},
+	"limit":           types.ObjectType{AttrTypes: kubeResourceConfigAttrTypes},
+	"storage":         types.ObjectType{AttrTypes: kubePVCAttrTypes},
+	"gateway_id":      types.StringType,
+	"serve_over_http": types.BoolType,
 }
 
 func NewTelemetryResource() resource.Resource {
@@ -72,11 +73,12 @@ type KubePersistentVolumeClaimModel struct {
 }
 
 type ClickhouseDeploymentSpecModel struct {
-	Version   types.String                    `tfsdk:"version"`
-	Request   *KubeResourceConfigModel        `tfsdk:"request"`
-	Limit     *KubeResourceConfigModel        `tfsdk:"limit"`
-	Storage   *KubePersistentVolumeClaimModel `tfsdk:"storage"`
-	GatewayId types.String                    `tfsdk:"gateway_id"`
+	Version       types.String                    `tfsdk:"version"`
+	Request       *KubeResourceConfigModel        `tfsdk:"request"`
+	Limit         *KubeResourceConfigModel        `tfsdk:"limit"`
+	Storage       *KubePersistentVolumeClaimModel `tfsdk:"storage"`
+	GatewayId     types.String                    `tfsdk:"gateway_id"`
+	ServeOverHttp types.Bool                      `tfsdk:"serve_over_http"`
 }
 
 type OtelCollectorSpecModel struct {
@@ -103,6 +105,11 @@ type TelemetryResourceModel struct {
 	AggregatorScaling        types.Object                   `tfsdk:"aggregator_scaling"`
 	CustomerAggregator       types.Object                   `tfsdk:"customer_aggregator"`
 	VectorStatsd             types.Object                   `tfsdk:"vector_statsd"`
+	DnsNameOverride          types.String                   `tfsdk:"dns_name_override"`
+	ChalkDatadogExport       types.Object                   `tfsdk:"chalk_datadog_export"`
+	GpuTelemetry             types.Object                   `tfsdk:"gpu_telemetry"`
+	IngestMetrics            types.Object                   `tfsdk:"ingest_metrics"`
+	AiTraceExport            types.Object                   `tfsdk:"ai_trace_export"`
 }
 
 func (r *TelemetryResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -167,6 +174,10 @@ func (r *TelemetryResource) Schema(ctx context.Context, req resource.SchemaReque
 			},
 			"gateway_id": schema.StringAttribute{
 				MarkdownDescription: "Gateway resource specification",
+				Optional:            true,
+			},
+			"serve_over_http": schema.BoolAttribute{
+				MarkdownDescription: "Connect to ClickHouse over HTTP instead of HTTPS. Use it when `dns_name_override` points to an address without TLS, such as the in-cluster service. Omitting it leaves the server's value unchanged.",
 				Optional:            true,
 			},
 		},
@@ -265,11 +276,16 @@ func (r *TelemetryResource) Schema(ctx context.Context, req resource.SchemaReque
 					objectplanmodifier.UseStateForUnknown(),
 				},
 			},
-			"exporters":           customerVectorAggregatorSchema(),
-			"victoria_metrics":    victoriaMetricsSchema(),
-			"aggregator_scaling":  aggregatorScalingSchema(),
-			"customer_aggregator": customerAggregatorSchema(),
-			"vector_statsd":       vectorStatsdSchema(),
+			"exporters":            customerVectorAggregatorSchema(),
+			"victoria_metrics":     victoriaMetricsSchema(),
+			"aggregator_scaling":   aggregatorScalingSchema(),
+			"customer_aggregator":  customerAggregatorSchema(),
+			"vector_statsd":        vectorStatsdSchema(),
+			"dns_name_override":    ownedStringAttribute("Host, with an optional port, that Chalk uses to reach ClickHouse instead of a route on the cluster gateway, for example `clickhouse.chalk-telemetry.svc.cluster.local:8123`. Chalk then creates no gateway routes for ClickHouse or telemetry ingestion. Omitting it leaves the server's value unchanged."),
+			"chalk_datadog_export": chalkDatadogExportSchema(),
+			"gpu_telemetry":        gpuTelemetrySchema(),
+			"ingest_metrics":       ingestMetricsSchema(),
+			"ai_trace_export":      aiTraceExportSchema(),
 		},
 	}
 }
@@ -298,7 +314,7 @@ func buildTelemetryDeploymentSpec(ctx context.Context, data *TelemetryResourceMo
 	spec := &serverv1.TelemetryDeploymentSpec{
 		Namespace:                data.Namespace.ValueStringPointer(),
 		CustomerVectorAggregator: data.Exporters.toProto(),
-		VictoriaMetrics:          victoriaMetricsToProto(ctx, data.VictoriaMetrics, diags),
+		DnsNameOverride:          data.DnsNameOverride.ValueStringPointer(),
 	}
 	if !data.Runtime.IsNull() && !data.Runtime.IsUnknown() {
 		switch data.Runtime.ValueString() {
@@ -327,6 +343,7 @@ func buildTelemetryDeploymentSpec(ctx context.Context, data *TelemetryResourceMo
 		if !chModel.GatewayId.IsNull() {
 			ch.GatewayId = chModel.GatewayId.ValueStringPointer()
 		}
+		ch.ServeOverHttp = chModel.ServeOverHttp.ValueBoolPointer()
 		if chModel.Storage != nil {
 			ch.Storage = &serverv1.KubePersistentVolumeClaim{
 				Storage:          chModel.Storage.Storage.ValueString(),
@@ -406,6 +423,7 @@ func buildTelemetryDeploymentSpec(ctx context.Context, data *TelemetryResourceMo
 	if diags.HasError() {
 		return nil
 	}
+	applyTelemetryOwnedBlocks(data, spec)
 
 	return spec
 }
@@ -417,11 +435,13 @@ func updateStateFromTelemetrySpec(data *TelemetryResourceModel, spec *serverv1.T
 	}
 
 	data.Namespace = types.StringPointerValue(spec.Namespace)
-	data.VictoriaMetrics = victoriaMetricsFromProto(spec.VictoriaMetrics, data.VictoriaMetrics)
+	updateTelemetryOwnedBlocks(data, spec)
+	if !data.DnsNameOverride.IsNull() {
+		data.DnsNameOverride = types.StringPointerValue(spec.DnsNameOverride)
+	}
 	data.Exporters = customerVectorAggregatorFromProto(spec.CustomerVectorAggregator, data.Exporters)
 	data.AggregatorScaling = aggregatorScalingFromProto(spec.Aggregator, data.AggregatorScaling)
 	data.CustomerAggregator = customerAggregatorFromProto(spec.CustomerVectorAggregator, data.CustomerAggregator)
-	data.VectorStatsd = vectorStatsdFromProto(spec.VectorStatsd, data.VectorStatsd)
 	// runtime is configuration-owned. The server hydrates an omitted runtime
 	// to its effective default on reads, so keep null state null to avoid claiming that
 	// default and causing a perpetual plan. Explicitly configured values still round-trip
@@ -454,7 +474,13 @@ func updateStateFromTelemetrySpec(data *TelemetryResourceModel, spec *serverv1.T
 				"storage_class_name": types.StringNull(),
 			})
 		}
+		// Like the owned blocks, report serve_over_http only when Terraform sets it.
+		serveOverHttp := types.BoolNull()
+		if prior, ok := data.ClickhouseDeploymentSpec.Attributes()["serve_over_http"].(types.Bool); ok && !prior.IsNull() {
+			serveOverHttp = types.BoolPointerValue(ch.ServeOverHttp)
+		}
 		data.ClickhouseDeploymentSpec = types.ObjectValueMust(clickhouseDeploymentSpecAttrTypes, map[string]attr.Value{
+			"serve_over_http": serveOverHttp,
 			//lint:ignore SA1019 Retain the existing version attribute; the server ignores it.
 			"version":    types.StringValue(ch.ClickHouseVersion),
 			"gateway_id": gatewayId,
@@ -502,6 +528,29 @@ func telemetryStorageClass(clickhouseSpec types.Object) (types.String, bool) {
 	return storageClass, ok
 }
 
+// clickhouseMaskPaths masks only the modelled leaves, so an update here never resets
+// settings this resource does not model, such as the machine type or replicas.
+func clickhouseMaskPaths(plan, state types.Object) []string {
+	if plan.IsNull() {
+		return []string{"click_house"}
+	}
+	var paths []string
+	planned, prior := plan.Attributes(), state.Attributes()
+	for _, leaf := range []struct{ attribute, field string }{
+		{"version", "click_house_version"},
+		{"request", "request"},
+		{"limit", "limit"},
+		{"storage", "storage"},
+		{"gateway_id", "gateway_id"},
+	} {
+		before, ok := prior[leaf.attribute]
+		if (ok && !planned[leaf.attribute].Equal(before)) || (!ok && isKnown(planned[leaf.attribute])) {
+			paths = append(paths, "click_house."+leaf.field)
+		}
+	}
+	return append(paths, ownedLeafMaskPaths(plan, state, "click_house.", "serve_over_http")...)
+}
+
 // buildTelemetryUpdateMask compares plan and state to determine which top-level spec fields changed.
 func buildTelemetryUpdateMask(data, state *TelemetryResourceModel) []string {
 	var paths []string
@@ -510,7 +559,10 @@ func buildTelemetryUpdateMask(data, state *TelemetryResourceModel) []string {
 		paths = append(paths, "telemetry_runtime")
 	}
 	if !data.ClickhouseDeploymentSpec.IsUnknown() && !data.ClickhouseDeploymentSpec.Equal(state.ClickhouseDeploymentSpec) {
-		paths = append(paths, "click_house")
+		paths = append(paths, clickhouseMaskPaths(data.ClickhouseDeploymentSpec, state.ClickhouseDeploymentSpec)...)
+	}
+	if isKnown(data.DnsNameOverride) && !data.DnsNameOverride.Equal(state.DnsNameOverride) {
+		paths = append(paths, "dns_name_override")
 	}
 	// otel and aggregator carry server-side settings this resource does not model
 	// (toleration mode, Vector tuning, replicas, sink settings). Mask only the
@@ -522,7 +574,7 @@ func buildTelemetryUpdateMask(data, state *TelemetryResourceModel) []string {
 		paths = append(paths, "aggregator.image_version", "aggregator.request")
 	}
 	paths = append(paths, customerVectorAggregatorMaskPaths(data.Exporters, state.Exporters)...)
-	paths = append(paths, victoriaMetricsMaskPaths(data.VictoriaMetrics, state.VictoriaMetrics)...)
+	paths = append(paths, telemetryOwnedBlockMaskPaths(data, state)...)
 	paths = append(paths, telemetryScalingMaskPaths(data, state)...)
 	return paths
 }

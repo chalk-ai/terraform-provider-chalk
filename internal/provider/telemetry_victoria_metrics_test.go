@@ -1,7 +1,6 @@
 package provider
 
 import (
-	"context"
 	"fmt"
 	"regexp"
 	"testing"
@@ -9,7 +8,6 @@ import (
 	serverv1 "github.com/chalk-ai/chalk-go/gen/chalk/server/v1"
 	"github.com/chalk-ai/chalk-go/testserver"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
@@ -22,31 +20,45 @@ import (
 func victoriaMetricsTestObject(size types.String, storage, insert, auth types.Int32) types.Object {
 	return types.ObjectValueMust(victoriaMetricsAttrTypes, map[string]attr.Value{
 		"storage_size": size, "storage_replicas": storage, "insert_replicas": insert, "auth_replicas": auth,
+		"retention_period": types.StringNull(), "storage_class": types.StringNull(),
+		"limit":          types.ObjectNull(telemetryResourcesAttrTypes),
+		"storage_limit":  types.ObjectNull(telemetryResourcesAttrTypes),
+		"datadog_export": types.ObjectNull(enabledAttrTypes),
 	})
 }
 
 func TestVictoriaMetricsOptionalFields(t *testing.T) {
 	t.Parallel()
+	build := func(value types.Object) *serverv1.VictoriaMetricsSpec {
+		spec := &serverv1.TelemetryDeploymentSpec{}
+		applyTelemetryOwnedBlocks(&TelemetryResourceModel{VictoriaMetrics: value}, spec)
+		return spec.VictoriaMetrics
+	}
+	read := func(server *serverv1.VictoriaMetricsSpec, prior types.Object) types.Object {
+		data := &TelemetryResourceModel{VictoriaMetrics: prior}
+		updateTelemetryOwnedBlocks(data, &serverv1.TelemetryDeploymentSpec{VictoriaMetrics: server})
+		return data.VictoriaMetrics
+	}
 	empty := types.ObjectNull(victoriaMetricsAttrTypes)
-	var diags diag.Diagnostics
-	assert.Nil(t, victoriaMetricsToProto(context.Background(), empty, &diags))
+	assert.Nil(t, build(empty))
 	serverDefaults := &serverv1.VictoriaMetricsSpec{
 		StorageSize: new("500Gi"), StorageReplicas: proto.Int32(1),
 		InsertReplicas: proto.Int32(1), AuthReplicas: proto.Int32(1), RetentionPeriod: new("30d"),
 	}
-	assert.True(t, victoriaMetricsFromProto(serverDefaults, empty).IsNull())
+	assert.True(t, read(serverDefaults, empty).IsNull())
 
 	// Adopting disk size does not adopt the server's defaults for replicas.
 	prior := victoriaMetricsTestObject(types.StringValue("1Ti"), types.Int32Null(), types.Int32Null(), types.Int32Null())
-	read := victoriaMetricsFromProto(serverDefaults, prior)
-	assert.Equal(t, types.StringValue("500Gi"), read.Attributes()["storage_size"])
-	assert.True(t, read.Attributes()["storage_replicas"].IsNull())
-	spec := victoriaMetricsToProto(context.Background(), prior, &diags)
-	require.False(t, diags.HasError(), "%v", diags)
+	got := read(serverDefaults, prior)
+	assert.Equal(t, types.StringValue("500Gi"), got.Attributes()["storage_size"])
+	assert.True(t, got.Attributes()["storage_replicas"].IsNull())
+	assert.True(t, got.Attributes()["retention_period"].IsNull())
+	spec := build(prior)
 	assert.Equal(t, "1Ti", spec.GetStorageSize())
 	assert.Nil(t, spec.StorageReplicas)
 	assert.Nil(t, spec.RetentionPeriod)
-	assert.True(t, victoriaMetricsFromProto(nil, prior).IsNull())
+	// A server without VictoriaMetrics yields null leaves, so the plan restores them.
+	assert.True(t, read(nil, prior).Attributes()["storage_size"].IsNull())
 }
 
 func TestVictoriaMetricsUpdateMask(t *testing.T) {

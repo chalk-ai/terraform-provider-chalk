@@ -391,8 +391,8 @@ resource "chalk_telemetry" "test" {
 
 						req := captured[len(captured)-1].(*serverv1.UpdateTelemetryDeploymentRequest)
 						assert.NotNil(t, req.UpdateMask, "Expected UpdateMask to be set")
-						assert.Equal(t, []string{"click_house"}, req.UpdateMask.Paths,
-							"Expected only 'click_house' in field mask")
+						assert.Equal(t, []string{"click_house.click_house_version"}, req.UpdateMask.Paths,
+							"Expected only the changed ClickHouse leaf in the field mask")
 						require.NotNil(t, req.Spec.ClickHouse)
 						//lint:ignore SA1019 The version attribute is still sent to the server.
 						assert.Equal(t, "24.1", req.Spec.ClickHouse.ClickHouseVersion)

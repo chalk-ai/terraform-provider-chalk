@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+* Add the settings a self-hosted cluster needs to `chalk_telemetry`, so a telemetry deployment no longer has to be created with the CLI. Like `victoria_metrics`, only explicitly configured fields are managed: omitting one leaves the live value unchanged.
+  * `dns_name_override` and `clickhouse_deployment_spec.serve_over_http`, to reach ClickHouse at an in-cluster address instead of through the cluster gateway.
+  * `victoria_metrics`: `retention_period`, `storage_class`, `limit`, `storage_limit` and `datadog_export`.
+  * `chalk_datadog_export` (`logs`, `traces`, `metrics`), to control what is sent to Chalk's Datadog account.
+  * `vector_statsd.uds`, `gpu_telemetry`, `ingest_metrics` and `ai_trace_export`, to turn off components the cluster does not support or use.
+* `chalk_telemetry` updates to `clickhouse_deployment_spec` now mask only the fields that changed instead of replacing the whole message. Previously, changing any ClickHouse field reset server-side settings the block does not model, such as the Chalk machine type.
+
 ## 1.7.0
 
 * Add optional `environment_id` to `chalk_service_token`, so team-scoped provider credentials can create a token for a specific environment. Existing tokens are unaffected: the environment is read from the server on the next refresh, and setting `environment_id` to that value plans no change. Setting a different value creates a new token.

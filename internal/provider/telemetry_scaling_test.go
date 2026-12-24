@@ -217,6 +217,4 @@ func TestTelemetryScalingReadKeepsUnownedNull(t *testing.T) {
 	})
 	cRead := customerAggregatorFromProto(nil, cPrior)
 	assert.True(t, cRead.Attributes()["request"].(types.Object).Attributes()["cpu"].IsNull())
-
-	assert.True(t, vectorStatsdFromProto(nil, types.ObjectNull(vectorStatsdAttrTypes)).IsNull())
 }
