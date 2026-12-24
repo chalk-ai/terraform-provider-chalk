@@ -10,6 +10,7 @@
   * `chalk_datadog_export` (`logs`, `traces`, `metrics`), to control what is sent to Chalk's Datadog account.
   * `vector_statsd.uds`, `gpu_telemetry`, `ingest_metrics` and `ai_trace_export`, to turn off components the cluster does not support or use.
 * `chalk_telemetry` updates to `clickhouse_deployment_spec` now mask only the fields that changed instead of replacing the whole message. Previously, changing any ClickHouse field reset server-side settings the block does not model, such as the Chalk machine type.
+* Fix `chalk_service_token` planning a change on every run when `permissions` are listed in a different order than the server returns them.
 
 ## 1.7.0
 
