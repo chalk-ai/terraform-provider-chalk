@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Fix `chalk_service_token` planning a change on every run when `permissions` are listed in a different order than the server returns them.
+
 ## 1.7.0
 
 * Add optional `environment_id` to `chalk_service_token`, so team-scoped provider credentials can create a token for a specific environment. Existing tokens are unaffected: the environment is read from the server on the next refresh, and setting `environment_id` to that value plans no change. Setting a different value creates a new token.

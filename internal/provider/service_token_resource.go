@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -306,7 +307,11 @@ func (r *ServiceTokenResource) Read(ctx context.Context, req resource.ReadReques
 		for _, perm := range foundToken.Permissions {
 			permissionStrings = append(permissionStrings, types.StringValue(perm.Permission.String()))
 		}
-		data.Permissions = types.ListValueMust(types.StringType, permissionStrings)
+		// The server returns permissions in its own order. Keep the order in state when
+		// the permissions are the same, so that a different order is not planned as a change.
+		if !samePermissions(data.Permissions.Elements(), permissionStrings) {
+			data.Permissions = types.ListValueMust(types.StringType, permissionStrings)
+		}
 	}
 
 	// Update custom claims
@@ -339,6 +344,18 @@ func (r *ServiceTokenResource) Read(ctx context.Context, req resource.ReadReques
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+}
+
+// samePermissions compares two permission lists, ignoring order and duplicates.
+func samePermissions(a, b []attr.Value) bool {
+	names := func(values []attr.Value) map[string]struct{} {
+		set := make(map[string]struct{}, len(values))
+		for _, value := range values {
+			set[value.String()] = struct{}{}
+		}
+		return set
+	}
+	return maps.Equal(names(a), names(b))
 }
 
 func (r *ServiceTokenResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {

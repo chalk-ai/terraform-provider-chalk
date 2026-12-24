@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -55,6 +57,10 @@ func newServiceTokenTestServer(t *testing.T) *serviceTokenTestServer {
 		for _, p := range permissions {
 			out = append(out, &authv1.DisplayPermission{Permission: p})
 		}
+		// The API server returns permissions sorted by name, not in the order they were sent.
+		slices.SortFunc(out, func(a, b *authv1.DisplayPermission) int {
+			return strings.Compare(a.Permission.String(), b.Permission.String())
+		})
 		return out
 	}
 
@@ -246,6 +252,51 @@ func TestServiceTokenAddEnvironmentToOldState(t *testing.T) {
 					resource.TestCheckResourceAttr(testServiceTokenResource, "client_secret", "secret-client-1"),
 				),
 			},
+		},
+	})
+}
+
+// The order in which the server returns permissions must not be planned as a change, but a
+// permission added or removed outside Terraform must be.
+func TestServiceTokenPermissionOrder(t *testing.T) {
+	t.Parallel()
+	server := newServiceTokenTestServer(t)
+	config := func(permissions string) string {
+		return providerConfig(server.URL) + fmt.Sprintf(`
+resource "chalk_service_token" "test" {
+  name        = "deploy"
+  permissions = [%s]
+}
+`, permissions)
+	}
+	const unsorted = `"PERMISSION_QUERY_ONLINE", "PERMISSION_QUERY_OFFLINE"`
+	setOnServer := func(permissions ...authv1.Permission) func() {
+		return func() {
+			server.mu.Lock()
+			defer server.mu.Unlock()
+			for _, token := range server.tokens {
+				token.Permissions = nil
+				for _, p := range permissions {
+					token.Permissions = append(token.Permissions, &authv1.DisplayPermission{Permission: p})
+				}
+			}
+		}
+	}
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{Config: config(unsorted), Check: resource.TestCheckResourceAttr(testServiceTokenResource, "permissions.0", "PERMISSION_QUERY_ONLINE")},
+			{Config: config(unsorted), PlanOnly: true},
+			{
+				PreConfig: setOnServer(authv1.Permission_PERMISSION_QUERY_ONLINE),
+				Config:    config(unsorted), PlanOnly: true, ExpectNonEmptyPlan: true,
+			},
+			{
+				PreConfig: setOnServer(authv1.Permission_PERMISSION_QUERY_OFFLINE, authv1.Permission_PERMISSION_QUERY_ONLINE, authv1.Permission_PERMISSION_DEPLOY_READ),
+				Config:    config(unsorted), PlanOnly: true, ExpectNonEmptyPlan: true,
+			},
+			{Config: config(unsorted), ConfigPlanChecks: expectServiceTokenAction(plancheck.ResourceActionUpdate)},
+			{Config: config(unsorted), PlanOnly: true},
 		},
 	})
 }
