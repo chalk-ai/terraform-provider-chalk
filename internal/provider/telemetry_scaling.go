@@ -37,10 +37,6 @@ var customerAggregatorAttrTypes = map[string]attr.Type{
 	"max_replicas": types.Int32Type,
 }
 
-var vectorStatsdAttrTypes = map[string]attr.Type{
-	"listen_on_standard_udp_port": types.BoolType,
-}
-
 type aggregatorScalingModel struct {
 	Replicas    types.Int32 `tfsdk:"replicas"`
 	MaxReplicas types.Int32 `tfsdk:"max_replicas"`
@@ -56,10 +52,6 @@ type customerAggregatorModel struct {
 	Request     types.Object `tfsdk:"request"`
 	Replicas    types.Int32  `tfsdk:"replicas"`
 	MaxReplicas types.Int32  `tfsdk:"max_replicas"`
-}
-
-type vectorStatsdModel struct {
-	ListenOnStandardUdpPort types.Bool `tfsdk:"listen_on_standard_udp_port"`
 }
 
 const ownedLeavesNote = " Only explicitly configured fields are managed. Omitting a field or removing this object leaves the server's existing settings unchanged."
@@ -110,19 +102,6 @@ func customerAggregatorSchema() schema.SingleNestedAttribute {
 	}
 }
 
-func vectorStatsdSchema() schema.SingleNestedAttribute {
-	return schema.SingleNestedAttribute{
-		MarkdownDescription: "Vector StatsD collection settings." + ownedLeavesNote,
-		Optional:            true,
-		Attributes: map[string]schema.Attribute{
-			"listen_on_standard_udp_port": schema.BoolAttribute{
-				MarkdownDescription: "Also listen for StatsD UDP packets on the standard port 8125, in addition to the primary listener (port 8127 by default). Set to `false` when another agent on the node, such as the Datadog agent, already binds 8125.",
-				Optional:            true,
-			},
-		},
-	}
-}
-
 // applyTelemetryScalingToSpec merges the configured leaves into spec. It runs after
 // buildTelemetryDeploymentSpec has populated aggregator and exporter settings, so the
 // leaves share their messages with those blocks.
@@ -166,17 +145,6 @@ func applyTelemetryScalingToSpec(ctx context.Context, data *TelemetryResourceMod
 				EphemeralStorage: r.EphemeralStorage.ValueString(),
 			}
 		}
-	}
-	if obj := data.VectorStatsd; !obj.IsNull() && !obj.IsUnknown() {
-		var m vectorStatsdModel
-		diags.Append(obj.As(ctx, &m, basetypes.ObjectAsOptions{})...)
-		if diags.HasError() {
-			return
-		}
-		if spec.VectorStatsd == nil {
-			spec.VectorStatsd = &serverv1.VectorStatsdSpec{}
-		}
-		spec.VectorStatsd.ListenOnStandardUdpPort = m.ListenOnStandardUdpPort.ValueBoolPointer()
 	}
 }
 
@@ -231,16 +199,6 @@ func customerAggregatorFromProto(p *serverv1.CustomerVectorAggregatorConfig, pri
 	}, prior)
 }
 
-func vectorStatsdFromProto(p *serverv1.VectorStatsdSpec, prior types.Object) types.Object {
-	var listen *bool
-	if p != nil {
-		listen = p.ListenOnStandardUdpPort
-	}
-	return keepUnownedNull(vectorStatsdAttrTypes, map[string]attr.Value{
-		"listen_on_standard_udp_port": types.BoolPointerValue(listen),
-	}, prior)
-}
-
 // ownedLeafMaskPaths returns prefix+name for every configured leaf of plan that
 // differs from state. Removing a leaf relinquishes it rather than clearing it.
 func ownedLeafMaskPaths(plan, state types.Object, prefix string, names ...string) []string {
@@ -279,6 +237,5 @@ func telemetryScalingMaskPaths(plan, state *TelemetryResourceModel) []string {
 		}
 		paths = append(paths, ownedLeafMaskPaths(planRequest, stateRequest, "customer_vector_aggregator.request.", "cpu", "memory", "ephemeral_storage")...)
 	}
-	paths = append(paths, ownedLeafMaskPaths(plan.VectorStatsd, state.VectorStatsd, "vector_statsd.", "listen_on_standard_udp_port")...)
 	return paths
 }

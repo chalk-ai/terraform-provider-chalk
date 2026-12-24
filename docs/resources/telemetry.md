@@ -26,15 +26,20 @@ Chalk telemetry resource
 
 - `aggregator_scaling` (Attributes) Telemetry aggregator replica count and CPU-based autoscaling (Vector runtime). Only explicitly configured fields are managed. Omitting a field or removing this object leaves the server's existing settings unchanged. (see [below for nested schema](#nestedatt--aggregator_scaling))
 - `aggregator_spec` (Attributes) Aggregator specification (see [below for nested schema](#nestedatt--aggregator_spec))
+- `ai_trace_export` (Attributes) Dedicated writer for AI traces, which needs cluster background persistence. Only explicitly configured fields are managed. Omitting a field or removing this object leaves the server's existing settings unchanged. (see [below for nested schema](#nestedatt--ai_trace_export))
+- `chalk_datadog_export` (Attributes) What the telemetry aggregator sends to Chalk's Datadog account (Vector runtime). Set all three to `false` to keep telemetry inside the cluster. Only explicitly configured fields are managed. Omitting a field or removing this object leaves the server's existing settings unchanged. (see [below for nested schema](#nestedatt--chalk_datadog_export))
 - `clickhouse_deployment_spec` (Attributes) Clickhouse deployment specification (see [below for nested schema](#nestedatt--clickhouse_deployment_spec))
 - `customer_aggregator` (Attributes) Sizing and autoscaling for the customer Vector aggregator, which runs the destinations in `exporters`. Only explicitly configured fields are managed. Omitting a field or removing this object leaves the server's existing settings unchanged. (see [below for nested schema](#nestedatt--customer_aggregator))
+- `dns_name_override` (String) Host, with an optional port, that Chalk uses to reach ClickHouse instead of a route on the cluster gateway, for example `clickhouse.chalk-telemetry.svc.cluster.local:8123`. Chalk then creates no gateway routes for ClickHouse or telemetry ingestion. Omitting it leaves the server's value unchanged.
 - `exporters` (Attributes) Forwards this deployment's telemetry to systems you own. Each destination is configured only when its block is present. Exporters configured outside Terraform are ignored until declared here. Requires the Vector telemetry runtime; deployments on the OTel runtime store this configuration without deploying an exporter. (see [below for nested schema](#nestedatt--exporters))
+- `gpu_telemetry` (Attributes) GPU metrics collection. Only explicitly configured fields are managed. Omitting a field or removing this object leaves the server's existing settings unchanged. (see [below for nested schema](#nestedatt--gpu_telemetry))
 - `id` (String) Telemetry deployment identifier
+- `ingest_metrics` (Attributes) Metrics about telemetry ingestion. Only explicitly configured fields are managed. Omitting a field or removing this object leaves the server's existing settings unchanged. (see [below for nested schema](#nestedatt--ingest_metrics))
 - `namespace` (String) Kubernetes namespace for the telemetry deployment
 - `otel_collector_spec` (Attributes) Otel collector specification (see [below for nested schema](#nestedatt--otel_collector_spec))
 - `runtime` (String) Telemetry runtime. One of `vector` or `otel`. This generally should not be set unless Chalk requests it. If setting, use `vector`; `otel` is deprecated.
 - `vector_statsd` (Attributes) Vector StatsD collection settings. Only explicitly configured fields are managed. Omitting a field or removing this object leaves the server's existing settings unchanged. (see [below for nested schema](#nestedatt--vector_statsd))
-- `victoria_metrics` (Attributes) VictoriaMetrics sizing. Only explicitly configured fields are managed. Omitting a field or removing this object leaves the server's existing settings unchanged. At least one field must be set. (see [below for nested schema](#nestedatt--victoria_metrics))
+- `victoria_metrics` (Attributes) VictoriaMetrics storage, sizing and export. Only explicitly configured fields are managed. Omitting a field or removing this object leaves the server's existing settings unchanged. At least one field must be set. (see [below for nested schema](#nestedatt--victoria_metrics))
 
 <a id="nestedatt--aggregator_scaling"></a>
 ### Nested Schema for `aggregator_scaling`
@@ -68,6 +73,24 @@ Optional:
 
 
 
+<a id="nestedatt--ai_trace_export"></a>
+### Nested Schema for `ai_trace_export`
+
+Optional:
+
+- `disabled` (Boolean) Set to `true` to turn the dedicated writer off and keep AI spans on the ordinary trace path. The server defaults to `false`.
+
+
+<a id="nestedatt--chalk_datadog_export"></a>
+### Nested Schema for `chalk_datadog_export`
+
+Optional:
+
+- `logs` (Boolean) Send logs. The server defaults to `false`.
+- `metrics` (Boolean) Send metrics. The server defaults to `true`. `victoria_metrics.datadog_export` is a separate metrics export.
+- `traces` (Boolean) Send traces. The server defaults to `false`.
+
+
 <a id="nestedatt--clickhouse_deployment_spec"></a>
 ### Nested Schema for `clickhouse_deployment_spec`
 
@@ -80,6 +103,7 @@ Optional:
 - `gateway_id` (String) Gateway resource specification
 - `limit` (Attributes) Limit resource specification (see [below for nested schema](#nestedatt--clickhouse_deployment_spec--limit))
 - `request` (Attributes) Request resource specification (see [below for nested schema](#nestedatt--clickhouse_deployment_spec--request))
+- `serve_over_http` (Boolean) Connect to ClickHouse over HTTP instead of HTTPS. Use it when `dns_name_override` points to an address without TLS, such as the in-cluster service. Omitting it leaves the server's value unchanged.
 - `storage` (Attributes) Storage resource specification (see [below for nested schema](#nestedatt--clickhouse_deployment_spec--storage))
 
 <a id="nestedatt--clickhouse_deployment_spec--limit"></a>
@@ -195,6 +219,22 @@ Optional:
 
 
 
+<a id="nestedatt--gpu_telemetry"></a>
+### Nested Schema for `gpu_telemetry`
+
+Optional:
+
+- `enabled` (Boolean) Whether to deploy the GPU metrics daemonset. The server defaults to `true`.
+
+
+<a id="nestedatt--ingest_metrics"></a>
+### Nested Schema for `ingest_metrics`
+
+Optional:
+
+- `enabled` (Boolean) Whether to deploy the ingest metrics workload. The server defaults to `true`.
+
+
 <a id="nestedatt--otel_collector_spec"></a>
 ### Nested Schema for `otel_collector_spec`
 
@@ -236,6 +276,15 @@ Optional:
 Optional:
 
 - `listen_on_standard_udp_port` (Boolean) Also listen for StatsD UDP packets on the standard port 8125, in addition to the primary listener (port 8127 by default). Set to `false` when another agent on the node, such as the Datadog agent, already binds 8125.
+- `uds` (Attributes) StatsD over a Unix domain socket. (see [below for nested schema](#nestedatt--vector_statsd--uds))
+
+<a id="nestedatt--vector_statsd--uds"></a>
+### Nested Schema for `vector_statsd.uds`
+
+Optional:
+
+- `enabled` (Boolean) Whether the collector listens on the socket. Set to `false` on clusters that do not allow pods to use the host PID namespace.
+
 
 
 <a id="nestedatt--victoria_metrics"></a>
@@ -244,6 +293,36 @@ Optional:
 Optional:
 
 - `auth_replicas` (Number) Number of vmauth replicas.
+- `datadog_export` (Attributes) Export of selected metrics from VictoriaMetrics to Chalk's Datadog account. (see [below for nested schema](#nestedatt--victoria_metrics--datadog_export))
 - `insert_replicas` (Number) Number of vminsert replicas.
+- `limit` (Attributes) Resource limits for every VictoriaMetrics pod. `storage_limit` takes precedence for vmstorage. (see [below for nested schema](#nestedatt--victoria_metrics--limit))
+- `retention_period` (String) How long metrics are kept, for example `30d`. The server defaults to `30d`.
+- `storage_class` (String) Storage class of the vmstorage volumes. It is fixed when VictoriaMetrics is created: the server rejects a later change.
+- `storage_limit` (Attributes) Resource limits for the vmstorage pods. Unset fields use `limit`. (see [below for nested schema](#nestedatt--victoria_metrics--storage_limit))
 - `storage_replicas` (Number) Number of vmstorage replicas. Increasing this shards new data across the replicas without rebalancing historical data. Decreasing the count is not supported.
 - `storage_size` (String) Persistent volume size per vmstorage replica, for example `1Ti`. Existing volumes can only grow.
+
+<a id="nestedatt--victoria_metrics--datadog_export"></a>
+### Nested Schema for `victoria_metrics.datadog_export`
+
+Optional:
+
+- `enabled` (Boolean) Whether to deploy the exporter. The server defaults to `true`.
+
+
+<a id="nestedatt--victoria_metrics--limit"></a>
+### Nested Schema for `victoria_metrics.limit`
+
+Optional:
+
+- `cpu` (String) CPU limit, for example `2`.
+- `memory` (String) Memory limit, for example `4Gi`.
+
+
+<a id="nestedatt--victoria_metrics--storage_limit"></a>
+### Nested Schema for `victoria_metrics.storage_limit`
+
+Optional:
+
+- `cpu` (String) CPU limit, for example `2`.
+- `memory` (String) Memory limit, for example `4Gi`.
